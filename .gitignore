@@ -56,3 +56,4 @@ extracted/*
 logs/*
 *.db
 debug.py
+infra/nginx/.htpasswd
