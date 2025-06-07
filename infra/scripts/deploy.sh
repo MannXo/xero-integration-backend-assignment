@@ -20,7 +20,7 @@ if [ ! -f "./app.db" ]; then
 fi
 
 echo "📦 Pulling latest code..."
-git pull origin main
+git pull origin master
 
 echo "🐳 Starting containers..."
 docker-compose up -d --build
