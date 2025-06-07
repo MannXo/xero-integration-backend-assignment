@@ -1,0 +1,24 @@
+Your task is to assign the most probable category based strictly on the COA **descriptions**, not just the category names. 
+
+COA Reference:  
+{coa_prompt}  
+
+Given the following invoice details:  
+- **Total Category:** {total_category}  
+- **Line Categories:** {line_categories_text}
+
+### **Rules for Categorization**
+1. **Prioritize the COA Description over the Name.**  
+   - If a description contains **specific keywords or context** that match the invoice category better than another, use that one.  
+2. **If multiple COA categories seem relevant, rank them based on how well the description matches the provided invoice data.**  
+3. **If no perfect match is found, select the closest possible category—but never leave it blank.**  
+4. return the result **strictly** in this format. Do NOT provide any explanation, reasoning, or extra text:  
+```json
+{{
+  "total_category": "{{code}} - {{name}}",
+  "line_categories": [
+    {{"line_item": "description_1", "category": "{{code}} - {{name}}"}},
+    {{"line_item": "description_2", "category": "{{code}} - {{name}}"}},
+    ...
+  ]
+}}```

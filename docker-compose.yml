@@ -1,0 +1,24 @@
+version: '3.8'
+
+services:
+  app:
+    build: .
+    container_name: fastapi-app
+    volumes:
+      - ./logs:/app/logs
+      - ./app.db:/app/app.db
+    ports:
+      - "5000:5000"
+    env_file:
+      - .env
+
+  # nginx:
+  #   image: nginx:stable
+  #   container_name: nginx-proxy
+  #   ports:
+  #     - "80:80"
+  #   volumes:
+  #     - ./nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+  #     - ./nginx/.htpasswd:/etc/nginx/.htpasswd:ro
+  #   depends_on:
+  #     - app

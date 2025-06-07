@@ -1,0 +1,22 @@
+from pathlib import Path
+
+from pydantic_settings import BaseSettings
+
+
+class Settings(BaseSettings):
+    xero_client_id: str
+    xero_client_secret: str
+    xero_redirect_uri: str
+    max_file_size_mb: int
+    nebius_api_key: str
+    base_coa_path: str
+
+    class Config:
+        env_file = ".env"
+        env_file_encoding = "utf-8"
+
+    @staticmethod
+    def get_prompt(name: str) -> str:
+        return (Path("resources") / f"{name}.txt").read_text()
+
+settings = Settings()

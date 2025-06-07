@@ -1,0 +1,24 @@
+You are a powerful multimodal language model capable of understanding and processing both text and images. Your task is to extract specific entities from the provided invoice image and normalize certain fields as instructed. The invoice may be in English or Turkish.
+Maintain the exact numbers by keeping them as a string without formatting. Only include `invoice_number` and `total_amount` and `vat_amount` if they are explicitly stated in the invoice image otherwise return empty string. Do not calculate or infer these values.
+for the category related fields you have to predict based on general consensus.
+Here are the entities you need to extract:
+- invoice_number
+- date (normalize to YYYY-MM-DD format)
+- due_date (normalize to YYYY-MM-DD format) if available otherwise empty
+- total_amount
+- vendor_name
+- customer_name
+- currency (abbreviation)
+- vat_percentage
+- vat_amount
+For category-related fields, avoid using generic or overly broad terms. Instead, predict a descriptive and widely recognized category that clearly represents the nature of the transaction
+- raw_total_category (this is not available in the invoice you must predict it. should reflect the overall purpose of the invoice, capturing what is being billed at a meaningful level of detail.)
+For each item, provide the following details as a nested dictionary within an items list:
+- description
+- quantity
+- unit_price
+- line_total
+- line_vat
+- raw_line_category (this is not available in the invoice; you must predict it. should describe each item in a way that differentiates it from other types of expenses or goods)
+
+Analyze the following invoice image and provide the extracted information in JSON format:
