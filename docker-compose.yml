@@ -17,8 +17,10 @@ services:
     container_name: nginx-proxy
     ports:
       - "80:80"
+      - "443:443"
     volumes:
       - ./infra/nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
       - ./infra/nginx/.htpasswd:/etc/nginx/.htpasswd:ro
+      - ./infra/nginx/ssl:/etc/nginx/ssl:ro
     depends_on:
       - app
