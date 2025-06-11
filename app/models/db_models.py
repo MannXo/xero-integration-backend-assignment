@@ -1,69 +1,110 @@
-# db_models.py
-from sqlalchemy import Column, Integer, String, Text, DateTime, Float, ForeignKey
+from sqlalchemy import (
+    Column, Integer, String, Text, DateTime, Float, ForeignKey, Boolean, JSON
+)
 from sqlalchemy.orm import relationship
 from datetime import datetime
 from app.core.session import Base
 
+
+class User(Base):
+    __tablename__ = 'users'
+
+    id = Column(Integer, primary_key=True)
+    email = Column(String(255), unique=True, nullable=False)
+    hashed_password = Column(String(255), nullable=False)
+    created_at = Column(DateTime, default=datetime.utcnow)
+
+    subscription_plan = Column(String(50), default='Free')
+    monthly_usage = Column(Integer, default=0)
+    usage_limit = Column(Integer, default=100)
+
+    tokens = relationship('Token', back_populates='user', cascade='all, delete')
+    uploads = relationship('UploadedFile', back_populates='user', cascade='all, delete')
+
+
 class Token(Base):
     __tablename__ = 'tokens'
+
     id = Column(Integer, primary_key=True)
-    access_token = Column(String)
-    refresh_token = Column(String)
-    expires_at = Column(Integer)
+    user_id = Column(Integer, ForeignKey('users.id'), nullable=False)
+    access_token = Column(String, nullable=False)
+    refresh_token = Column(String, nullable=False)
+    expires_at = Column(Integer, nullable=False)
     obtained_at = Column(DateTime, default=datetime.utcnow)
+    tenant = Column(String(100), nullable=True)
+
+    user = relationship('User', back_populates='tokens')
+
 
 class UploadedFile(Base):
     __tablename__ = 'uploaded_files'
+
     id = Column(Integer, primary_key=True)
+    user_id = Column(Integer, ForeignKey('users.id'), nullable=False)
     filename = Column(String, nullable=False)
     path = Column(String, nullable=False)
     upload_time = Column(DateTime, default=datetime.utcnow)
-    status = Column(String, default="Pending")
+    status = Column(String, default='Pending')
     xero_invoice_id = Column(String, nullable=True)
     error = Column(Text, nullable=True)
 
+    # Relationship to user and parsed invoice data
+    user = relationship('User', back_populates='uploads')
     invoices = relationship(
-        "InvoiceData",
-        back_populates="uploaded_file",
-        cascade="all, delete",
-        foreign_keys="InvoiceData.uploaded_file_id"
+        'InvoiceData', back_populates='uploaded_file', cascade='all, delete'
     )
 
+
 class InvoiceData(Base):
-    __tablename__ = "invoice_data"
+    __tablename__ = 'invoice_data'
 
     id = Column(Integer, primary_key=True)
-    uploaded_file_id = Column(Integer, ForeignKey("uploaded_files.id"), nullable=False)
+    uploaded_file_id = Column(
+        Integer, ForeignKey('uploaded_files.id'), nullable=False
+    )
+    
+    raw_data = Column(JSON, nullable=False)
+    invoice_number = Column(String, nullable=True)
+    date = Column(DateTime, nullable=True)
+    due_date = Column(DateTime, nullable=True)
+    total_amount = Column(Float, nullable=True)
+    currency = Column(String(10), nullable=True)
+    vendor_name = Column(String(255), nullable=True)
+    customer_name = Column(String(255), nullable=True)
+    vat_percentage = Column(Float, nullable=True)
+    vat_amount = Column(Float, nullable=True)
+    total_category = Column(String(100), nullable=True)
 
-    invoice_number = Column(String)
-    date = Column(String)
-    due_date = Column(String)
-    total_amount = Column(String)
-    vendor_name = Column(String)
-    customer_name = Column(String)
-    currency = Column(String)
-    vat_percentage = Column(String)
-    vat_amount = Column(String)
-    raw_total_category = Column(String)
-    total_category = Column(String)
+    # Change tracking
+    is_changed = Column(Boolean, default=False)
+    change_log = Column(JSON, nullable=True)
 
-    uploaded_file = relationship("UploadedFile", back_populates="invoices")
-    items = relationship("InvoiceLineItem", back_populates="invoice", cascade="all, delete")
+    uploaded_file = relationship('UploadedFile', back_populates='invoices')
+    items = relationship(
+        'InvoiceLineItem', back_populates='invoice', cascade='all, delete'
+    )
 
 
 class InvoiceLineItem(Base):
-    __tablename__ = "invoice_line_item"
+    __tablename__ = 'invoice_line_items'
 
     id = Column(Integer, primary_key=True)
-    invoice_id = Column(Integer, ForeignKey("invoice_data.id"), nullable=False)
+    invoice_id = Column(
+        Integer, ForeignKey('invoice_data.id'), nullable=False
+    )
+    # Raw model output
+    raw_data = Column(JSON, nullable=False)
+    # Parsed fields
+    description = Column(String, nullable=True)
+    quantity = Column(Float, nullable=True)
+    unit_price = Column(Float, nullable=True)
+    line_total = Column(Float, nullable=True)
+    line_vat = Column(Float, nullable=True)
+    category = Column(String(100), nullable=True)
+    tax_type = Column(String(50), nullable=True)
 
-    description = Column(String)
-    quantity = Column(Float)
-    unit_price = Column(Float)
-    line_total = Column(Float)
-    line_vat = Column(Float)
-    raw_line_category = Column(String)
-    category = Column(String)
-    tax_type = Column(String)
+    # Change tracking
+    is_changed = Column(Boolean, default=False)
+    change_log = Column(JSON, nullable=True)
 
-    invoice = relationship("InvoiceData", back_populates="items")
+    invoice = relationship('InvoiceData', back_populates='items')
