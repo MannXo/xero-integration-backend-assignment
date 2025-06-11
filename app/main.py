@@ -4,14 +4,13 @@ from fastapi.templating import Jinja2Templates
 from sqlalchemy.orm import Session
 from starlette.middleware.sessions import SessionMiddleware
 
-from app.api.v1 import auth, file, process, xero
+from app.api.v1 import api_router 
 from app.config import settings
 from app.core.logging import setup_logging
 from app.core.session import Base, engine, get_db
-from app.models.db_models import UploadedFile
+import app.models.db_models as db_models
 
 setup_logging()
-Base.metadata.create_all(bind=engine)
 
 app = FastAPI(title="XeroSync Invoices")
 
@@ -21,16 +20,13 @@ templates = Jinja2Templates(directory="app/templates")
 
 app.add_middleware(SessionMiddleware, secret_key="your-secret-key")
 
-app.include_router(file.router, prefix="/api/v1")
-app.include_router(auth.router, prefix="/api/v1")
-app.include_router(xero.router, prefix="/api/v1")
-app.include_router(process.router, prefix="/api/v1")
+app.include_router(api_router, prefix="/api/v1")
 
 
 @app.get("/")
 async def index(request: Request):
-    db: Session = next(get_db())
-    files = db.query(UploadedFile).order_by(UploadedFile.upload_time.desc()).all()
+    db: Session = get_db()
+    files = db.query(db_models.UploadedFile).order_by(db_models.UploadedFile.upload_time.desc()).all()
 
     any_processed = any(f.status == "Processed" for f in files)
     any_pending = any(f.status == "Pending" for f in files)
