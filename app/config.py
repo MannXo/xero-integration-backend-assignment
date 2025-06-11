@@ -10,6 +10,21 @@ class Settings(BaseSettings):
     max_file_size_mb: int
     nebius_api_key: str
     base_coa_path: str
+    db_user: str
+    db_password: str
+    db_name: str
+    db_host: str
+    db_port: int
+    secret_key: str
+    algorithm: str
+    access_token_expire_minutes: int
+
+    @property
+    def database_url(self):
+        return (
+            f"postgresql+asyncpg://{self.db_user}:{self.db_password}@"
+            f"{self.db_host}:{self.db_port}/{self.db_name}"
+        )
 
     class Config:
         env_file = ".env"
