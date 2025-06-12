@@ -46,6 +46,7 @@ class UploadedFile(Base):
     upload_time = Column(DateTime, default=datetime.utcnow)
     status = Column(String, default='Pending')
     xero_invoice_id = Column(String, nullable=True)
+    minio_object_name = Column(String, nullable=False)
     error = Column(Text, nullable=True)
 
     # Relationship to user and parsed invoice data
