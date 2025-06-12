@@ -2,7 +2,6 @@ from pathlib import Path
 
 from pydantic_settings import BaseSettings
 
-
 class Settings(BaseSettings):
     xero_client_id: str
     xero_client_secret: str
@@ -18,6 +17,10 @@ class Settings(BaseSettings):
     secret_key: str
     algorithm: str
     access_token_expire_minutes: int
+    minio_root_user: str
+    minio_root_password: str
+    minio_bucket_name: str
+    minio_endpoint: str
 
     @property
     def database_url(self):
