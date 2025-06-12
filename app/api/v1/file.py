@@ -1,68 +1,141 @@
 from datetime import datetime
-from pathlib import Path
-from typing import List
+from io import BytesIO
+from uuid import uuid4
 
-from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
-from fastapi.responses import RedirectResponse
-from sqlalchemy.orm import Session
-from starlette.requests import Request
+from fastapi import APIRouter, Depends, HTTPException, UploadFile
+from fastapi.responses import StreamingResponse
+from loguru import logger
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.future import select
+from starlette.status import HTTP_404_NOT_FOUND
 
 from app.config import settings
-from loguru import logger
+from app.core.dependencies import get_current_user, get_db
 from app.core.session import get_db
-from app.models.db_models import UploadedFile
-from app.models.schemas import FileStatus
+from app.models.db_models import UploadedFile, User
+from app.services.minio_client import (delete_file_from_minio,
+                                       get_file_from_minio,
+                                       upload_file_to_minio)
 
 router = APIRouter()
-UPLOAD_DIR = Path("uploads")
 MAX_MB = float(settings.max_file_size_mb)
 ALLOWED_TYPES = {
     "application/pdf": ".pdf",
     "image/jpeg": ".jpg",
     "image/png": ".png"
 }
-processed_files: List[FileStatus] = []  # In-memory storage
 
 @router.post("/upload")
-async def upload_files(request: Request, files: List[UploadFile] = File(...),  db: Session = Depends(get_db)):
-    if not request.session.get("access_token"):
-        raise HTTPException(status_code=401, detail="Not authenticated with Xero")
+async def upload_file(
+    uploaded_file: UploadFile,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    if not uploaded_file:
+        raise HTTPException(status_code=400, detail="No file uploaded")
 
-    UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
-    
-    for file in files:
-        uploaded_file = UploadedFile(filename=file.filename, upload_time=datetime.utcnow())
-        uploaded_file.path = str(UPLOAD_DIR / file.filename)
+    if uploaded_file.content_type not in ALLOWED_TYPES:
+        raise HTTPException(status_code=400, detail="Unsupported file type")
 
-        if file.content_type not in ALLOWED_TYPES:
-            uploaded_file.status = "Failed"
-            uploaded_file.error = "Invalid file type"
-            db.add(uploaded_file)
-            continue
+    content = await uploaded_file.read()
+    if len(content) > MAX_MB * 1024 * 1024:
+        raise HTTPException(
+            status_code=400,
+            detail=f"File too large. Max allowed size is {MAX_MB} MB"
+        )
+    # Rewind file for MinIO
+    uploaded_file.file.seek(0)
 
-        file_size_mb = len(await file.read()) / (1024 * 1024)
-        await file.seek(0)
+    object_key = f"{current_user.id}/{uuid4()}_{uploaded_file.filename}"
+    upload_file_to_minio(uploaded_file.file, object_key, uploaded_file.content_type)
 
-        if file_size_mb > MAX_MB:
-            uploaded_file.status = "Failed"
-            uploaded_file.error = f"File exceeds {MAX_MB} MB"
-            db.add(uploaded_file)
-            continue
+    uploaded = UploadedFile(
+        user_id=current_user.id,
+        filename=uploaded_file.filename,
+        minio_object_name=object_key,
+        path=object_key,
+        upload_time=datetime.utcnow(),
+        status="Pending",
+    )
+    db.add(uploaded)
+    await db.commit()
 
-        try:
-            destination = UPLOAD_DIR / file.filename
-            with open(destination, "wb") as f:
-                f.write(await file.read())
-            
-            uploaded_file.status = "Pending"
+    logger.info(f"User {current_user.id} uploaded file: {uploaded_file.filename}")
+
+    return {"message": "File uploaded successfully", "file_id": uploaded.id}
 
 
-        except Exception as e:
-            uploaded_file.status = "Failed"
-            uploaded_file.error = str(e)
-            logger.error(f"failed uploading {file.filename} error: {str(e)}")
+@router.get("/list_files")
+async def list_files(
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    try:
+        result = await db.execute(select(UploadedFile).where(UploadedFile.user_id == current_user.id))
+        files = result.scalars().all()
 
-        db.add(uploaded_file)
+        return [
+            {
+                "id": file.id,
+                "filename": file.filename,
+                "object_key": file.minio_object_name,
+                "status": file.status,
+                "upload_time": file.upload_time,
+            }
+            for file in files
+        ]
+    except Exception as e:
+        logger.error(f"Error listing files for user {current_user.id}: {e}")
+        raise HTTPException(status_code=500, detail="Internal server error")
 
-    db.commit()
-    return RedirectResponse("/", status_code=303)
+
+@router.get("/{file_id}/download")
+async def download_file(
+    file_id: int,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    try:
+        file = await db.get(UploadedFile, file_id)
+        if not file or file.user_id != current_user.id:
+            logger.warning(f"Download failed: file {file_id} not found or unauthorized for user {current_user.id}")
+            raise HTTPException(status_code=HTTP_404_NOT_FOUND, detail="File not found")
+
+        content = await get_file_from_minio(file.minio_object_name)
+        if content is None:
+            logger.error(f"File {file.minio_object_name} missing in MinIO storage")
+            raise HTTPException(status_code=HTTP_404_NOT_FOUND, detail="File missing in storage")
+
+        # Create a streaming response to return the raw bytes with appropriate headers
+        return StreamingResponse(
+            BytesIO(content),
+            media_type="application/octet-stream",
+            headers={"Content-Disposition": f'attachment; filename="{file.filename}"'}
+        )
+    except Exception as e:
+        logger.error(f"Error downloading file {file_id} for user {current_user.id}: {e}")
+        raise HTTPException(status_code=500, detail="Internal server error")
+
+
+@router.delete("/delete/{file_id}")
+async def delete_file(
+    file_id: int,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    try:
+        file = await db.get(UploadedFile, file_id)
+        if not file or file.user_id != current_user.id:
+            logger.warning(f"Delete failed: file {file_id} not found or unauthorized for user {current_user.id}")
+            raise HTTPException(status_code=HTTP_404_NOT_FOUND, detail="File not found")
+
+        await delete_file_from_minio(file.minio_object_name)
+        await db.delete(file)
+        await db.commit()
+
+        logger.info(f"File {file_id} deleted by user {current_user.id}")
+        return {"message": "File deleted successfully"}
+
+    except Exception as e:
+        logger.error(f"Error deleting file {file_id} for user {current_user.id}: {e}")
+        raise HTTPException(status_code=500, detail="Internal server error")
