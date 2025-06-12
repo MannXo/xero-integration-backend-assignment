@@ -42,7 +42,6 @@ class UploadedFile(Base):
     id = Column(Integer, primary_key=True)
     user_id = Column(Integer, ForeignKey('users.id'), nullable=False)
     filename = Column(String, nullable=False)
-    path = Column(String, nullable=False)
     upload_time = Column(DateTime, default=datetime.utcnow)
     status = Column(String, default='Pending')
     xero_invoice_id = Column(String, nullable=True)
