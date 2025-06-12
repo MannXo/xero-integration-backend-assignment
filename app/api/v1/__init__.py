@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends
 from .auth import router as auth_router
 from .file import router as file_router
 from .xero import router as xero_router
-from .process import router as process_router
+from .invoice import router as process_router
 from app.core.dependencies import get_current_user
 
 api_router = APIRouter()
@@ -19,7 +19,7 @@ api_router.include_router(
 
 api_router.include_router(
     process_router,
-    prefix="/process",
+    prefix="/invoice",
     dependencies=[Depends(get_current_user)]
 )
 
