@@ -1,4 +1,4 @@
-from datetime import datetime
+import datetime
 
 from sqlalchemy import (JSON, UUID, Boolean, Column, DateTime, Float, ForeignKey,
                         Integer, String, Text)
@@ -13,7 +13,7 @@ class User(Base):
     id = Column(Integer, primary_key=True)
     email = Column(String(255), unique=True, nullable=False)
     hashed_password = Column(String(255), nullable=False)
-    created_at = Column(DateTime, default=datetime.utcnow)
+    created_at = Column(DateTime, default=datetime.datetime.now(datetime.timezone.utc))
 
     subscription_plan = Column(String(50), default='Free')
     monthly_usage = Column(Integer, default=0)
@@ -31,7 +31,7 @@ class Token(Base):
     access_token = Column(String, nullable=False)
     refresh_token = Column(String, nullable=False)
     expires_at = Column(DateTime, nullable=False)
-    obtained_at = Column(DateTime, default=datetime.utcnow)
+    obtained_at = Column(DateTime, default=datetime.datetime.now(datetime.timezone.utc))
     revoked = Column(Boolean, default=False)
     last_used_at = Column(DateTime)
 
@@ -54,7 +54,7 @@ class UploadedFile(Base):
     id = Column(Integer, primary_key=True)
     user_id = Column(Integer, ForeignKey('users.id'), nullable=False)
     filename = Column(String, nullable=False)
-    upload_time = Column(DateTime, default=datetime.utcnow)
+    upload_time = Column(DateTime, default=datetime.datetime.now(datetime.timezone.utc))
     status = Column(String, default='Pending')
     xero_invoice_id = Column(String, nullable=True)
     minio_object_name = Column(String, nullable=False)
