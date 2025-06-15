@@ -1,19 +1,18 @@
 import base64
-import json
-import os
-from datetime import datetime, timedelta
+import datetime
 from functools import wraps
-from pathlib import Path
 from typing import Dict
 
 import httpx
 import requests
 from fastapi import HTTPException, Request
 from loguru import logger
-from sqlalchemy.orm import Session
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.future import select
 
 from app.config import settings
-from app.models.db_models import InvoiceData, Token
+from app.core.dependencies import get_current_user
+from app.models.db_models import InvoiceData, Token, User
 
 
 async def get_access_token(code: str):
@@ -49,16 +48,6 @@ def get_encoded_secret(xero_client_id, xero_client_secret):
 
 async def refresh_token(refresh_token: str):
     async with httpx.AsyncClient() as client:
-    #     response = await client.post(
-    #         "https://identity.xero.com/connect/token",
-    #         data={
-    #             "grant_type": "refresh_token",
-    #             "refresh_token": refresh_token,
-    #             "client_id": settings.xero_client_id,
-    #             "client_secret": settings.xero_client_secret,
-    #         },
-    #         headers={"Content-Type": "application/x-www-form-urlencoded"}
-    #     )
         encoded_secret = get_encoded_secret(settings.xero_client_id, settings.xero_client_secret)
         payload = f'grant_type=refresh_token&client_id={settings.xero_client_id}&refresh_token={refresh_token}'
         headers = {
@@ -80,52 +69,38 @@ def token_required():
     def decorator(func):
         @wraps(func)
         async def wrapper(*args, **kwargs):
-            # Extract Request and DB session from args or kwargs
-            # FastAPI passes them automatically if defined in endpoint signature
             request: Request = kwargs.get("request")
-            db: Session = kwargs.get("db")
+            db: AsyncSession = kwargs.get("db")
+            current_user: User = kwargs.get("current_user") or await get_current_user(request)
 
-            if request is None or db is None:
-                raise HTTPException(500, detail="Request or DB session not found in endpoint parameters")
+            if request is None or db is None or current_user is None:
+                raise HTTPException(500, detail="Request, DB session, or current_user not found")
 
-            # Load token from DB - get latest token row
-            token_obj = db.query(Token).order_by(Token.obtained_at.desc()).first()
+            result = await db.execute(
+                select(Token)
+                .where(Token.user_id == current_user.id)
+                .order_by(Token.obtained_at.desc())
+            )
+            token_obj = result.scalars().first()
+
             if not token_obj:
                 raise HTTPException(401, detail="No access token found")
 
-            obtained_at = token_obj.obtained_at
-            expires_in = token_obj.expires_at
-            expiry_time = obtained_at + timedelta(seconds=expires_in)
-
-            if datetime.utcnow() >= expiry_time:
+            now = datetime.datetime.now(datetime.timezone.utc)
+            if now >= token_obj.expires_at:
                 logger.info("[INFO] Access token expired — refreshing")
-                # Assume you have this function async and returns new token data dict
                 new_data = await refresh_token(token_obj.refresh_token)
-                access_token = new_data["access_token"]
-                connections = await get_connections(access_token)
-                # Update DB token row
+
                 token_obj.access_token = new_data["access_token"]
                 token_obj.refresh_token = new_data.get("refresh_token", token_obj.refresh_token)
-                token_obj.expires_at = new_data["expires_in"]
-                token_obj.obtained_at = datetime.utcnow()
+                token_obj.expires_at = now + datetime.timedelta(seconds=new_data["expires_in"])
+                token_obj.obtained_at = now
 
-                db.commit()
-
-                # Update session with new tokens
-                request.session["access_token"] = new_data["access_token"]
-                request.session["refresh_token"] = new_data.get("refresh_token", token_obj.refresh_token)
-                request.session["expires_in"] = new_data["expires_in"]
-                request.session["tenants"] = connections
-
-            else:
-                # Tokens still valid
+                await db.commit()
                 access_token = token_obj.access_token
-                request.session["access_token"] = token_obj.access_token
-                request.session["refresh_token"] = token_obj.refresh_token
-                request.session["expires_in"] = token_obj.expires_at
+            else:
+                access_token = token_obj.access_token
 
-
-            # Pass the fresh access_token to the decorated function
             kwargs["access_token"] = access_token
 
             return await func(*args, **kwargs)
@@ -137,7 +112,7 @@ def token_required():
 def to_xero_invoice_from_db(invoice: InvoiceData) -> Dict:
     def format_date(date_str: str) -> str:
         try:
-            return str(datetime.strptime(date_str, "%Y-%m-%d").date())
+            return str(datetime.datetime.strptime(date_str, "%Y-%m-%d").date())
         except Exception:
             return ""
 
@@ -190,4 +165,8 @@ async def create_invoice(invoice_data, xero_tenant_id, access_token):
 
     response = requests.post(url, headers=headers, json=xero_invoice)
     logger.info(f"response from xero: {response.status_code}")
+    if response.status_code == 401:
+        if "invalid_grant" in response.text or "Unauthorized" in response.text:
+            logger.warning("[XERO] Access token revoked by user")
+            raise HTTPException(401, detail="XERO_AUTH_REVOKED")
     return response.status_code, response.json()
