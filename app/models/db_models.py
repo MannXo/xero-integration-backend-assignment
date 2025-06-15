@@ -29,9 +29,11 @@ class Token(Base):
     user_id = Column(Integer, ForeignKey('users.id'), nullable=False)
     access_token = Column(String, nullable=False)
     refresh_token = Column(String, nullable=False)
-    expires_at = Column(Integer, nullable=False)
+    expires_at = Column(DateTime, nullable=False)
     obtained_at = Column(DateTime, default=datetime.utcnow)
-    tenant = Column(String(100), nullable=True)
+    tenant = Column(String(100), nullable=False, index=True)
+    revoked = Column(Boolean, default=False)
+    last_used_at = Column(DateTime)
 
     user = relationship('User', back_populates='tokens')
 
