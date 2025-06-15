@@ -1,9 +1,11 @@
 from celery import Celery
 
+from app.config import settings
+
 celery_app = Celery(
     "worker",
-    broker="redis://redis:6379/0",
-    backend="redis://redis:6379/0",
+    broker=settings.celery_broker_url,
+    backend=settings.celery_result_backend,
 )
 
 celery_app.autodiscover_tasks(["app.tasks"])
