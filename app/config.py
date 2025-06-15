@@ -21,6 +21,8 @@ class Settings(BaseSettings):
     minio_root_password: str
     minio_bucket_name: str
     minio_endpoint: str
+    celery_broker_url: str
+    celery_result_backend: str
 
     @property
     def database_url(self):
