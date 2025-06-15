@@ -1,8 +1,9 @@
-from sqlalchemy import (
-    Column, Integer, String, Text, DateTime, Float, ForeignKey, Boolean, JSON
-)
-from sqlalchemy.orm import relationship
 from datetime import datetime
+
+from sqlalchemy import (JSON, UUID, Boolean, Column, DateTime, Float, ForeignKey,
+                        Integer, String, Text)
+from sqlalchemy.orm import relationship
+
 from app.core.session import Base
 
 
@@ -31,12 +32,21 @@ class Token(Base):
     refresh_token = Column(String, nullable=False)
     expires_at = Column(DateTime, nullable=False)
     obtained_at = Column(DateTime, default=datetime.utcnow)
-    tenant = Column(String(100), nullable=False, index=True)
     revoked = Column(Boolean, default=False)
     last_used_at = Column(DateTime)
 
     user = relationship('User', back_populates='tokens')
+    tenants = relationship('Tenant', back_populates='token', cascade="all, delete-orphan")
 
+class Tenant(Base):
+    __tablename__ = 'tenants'
+
+    tenant_id = Column(UUID(as_uuid=True), primary_key=True)
+    token_id = Column(Integer, ForeignKey('tokens.id', ondelete='CASCADE'), nullable=False)
+    tenant_type = Column(String(50), nullable=False)
+    tenant_name = Column(String(255), nullable=False)
+
+    token = relationship('Token', back_populates='tenants')
 
 class UploadedFile(Base):
     __tablename__ = 'uploaded_files'
