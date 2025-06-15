@@ -12,4 +12,3 @@ async def process_invoices(payload: FileProcessRequest):
     process_invoices_task.delay(payload.file_ids)
     return JSONResponse(content={"status": "Processing started."})
 
-
