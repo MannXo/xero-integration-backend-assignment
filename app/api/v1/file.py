@@ -10,7 +10,7 @@ from sqlalchemy.future import select
 from starlette.status import HTTP_404_NOT_FOUND
 
 from app.config import settings
-from app.core.dependencies import get_current_user, get_db
+from app.core.dependencies import get_current_user
 from app.core.session import get_db
 from app.models.db_models import UploadedFile, User
 from app.services.minio_client import (delete_file_from_minio,
