@@ -1,6 +1,6 @@
 import asyncio
 
-from celery import shared_task
+from app.core.celery_worker import celery_app
 from loguru import logger
 
 from app.core.session import AsyncSessionLocal as async_session
@@ -9,7 +9,7 @@ from app.services.invoice_processor import process_selected_files
 from app.services.minio_client import get_file_from_minio
 
 
-@shared_task
+@celery_app.task
 def process_invoices_task(file_ids: list[int]):
     asyncio.run(_process_selected_files(file_ids))
 
