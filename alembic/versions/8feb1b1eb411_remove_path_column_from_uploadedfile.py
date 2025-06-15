@@ -19,8 +19,8 @@ depends_on: Union[str, Sequence[str], None] = None
 
 
 def upgrade() -> None:
-    op.drop_column('uploaded_file', 'path')
+    op.drop_column('uploaded_files', 'path')
 
 
 def downgrade() -> None:
-    op.add_column('uploaded_file', sa.Column('path', sa.String(), nullable=False))
+    op.add_column('uploaded_files', sa.Column('path', sa.String(), nullable=False))
