@@ -14,7 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
 from app.models.db_models import InvoiceData, InvoiceLineItem, UploadedFile
-from app.services.minio_client import get_file_from_minio
+from app.services.minio_client import get_file_from_minio, upload_file_to_minio
 
 
 def encode_image(img_path_or_obj) -> str:
@@ -197,6 +197,11 @@ async def process_selected_files(file: UploadedFile, db: AsyncSession):
         extracted_data = extract_invoice_data(encoded_imgs)
 
         result = categorize_invoice(extracted_data)
+        
+        raw_json_bytes = json.dumps(result).encode('utf-8')
+        minio_key = f"raw-output/{file.id}.json"
+        upload_file_to_minio(raw_json_bytes, minio_key, content_type="application/json")
+
 
         invoice_db = InvoiceData(
             uploaded_file_id=file.id,
