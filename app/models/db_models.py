@@ -99,7 +99,6 @@ class InvoiceLineItem(Base):
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid_lib.uuid4)
     invoice_id = Column(UUID(as_uuid=True), ForeignKey('invoice_data.id'), nullable=False)
 
-    raw_data = Column(JSON, nullable=False)
     description = Column(String, nullable=True)
     quantity = Column(Float, nullable=True)
     unit_price = Column(Float, nullable=True)
