@@ -11,8 +11,7 @@ from app.core.session import Base
 class User(Base):
     __tablename__ = 'users'
 
-    id = Column(Integer, primary_key=True)
-    uuid = Column(UUID(as_uuid=True), unique=True, nullable=False, default=uuid_lib.uuid4)
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid_lib.uuid4)
     email = Column(String(255), unique=True, nullable=False)
     hashed_password = Column(String(255), nullable=False)
     created_at = Column(DateTime, default=datetime.datetime.now(datetime.timezone.utc))
@@ -28,9 +27,8 @@ class User(Base):
 class Token(Base):
     __tablename__ = 'tokens'
 
-    id = Column(Integer, primary_key=True)
-    uuid = Column(UUID(as_uuid=True), unique=True, nullable=False, default=uuid_lib.uuid4)
-    user_id = Column(Integer, ForeignKey('users.id'), nullable=False)
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid_lib.uuid4)
+    user_id = Column(UUID(as_uuid=True), ForeignKey('users.id'), nullable=False)
     access_token = Column(String, nullable=False)
     refresh_token = Column(String, nullable=False)
     expires_at = Column(DateTime, nullable=False)
@@ -41,24 +39,23 @@ class Token(Base):
     user = relationship('User', back_populates='tokens')
     tenants = relationship('Tenant', back_populates='token', cascade="all, delete-orphan")
 
+
 class Tenant(Base):
     __tablename__ = 'tenants'
 
     tenant_id = Column(UUID(as_uuid=True), primary_key=True)
-    token_id = Column(Integer, ForeignKey('tokens.id', ondelete='CASCADE'), nullable=False)
-    token_uuid = Column(UUID(as_uuid=True), unique=True, nullable=False, default=uuid_lib.uuid4)
+    token_id = Column(UUID(as_uuid=True), ForeignKey('tokens.id', ondelete='CASCADE'), nullable=False)
     tenant_type = Column(String(50), nullable=False)
     tenant_name = Column(String(255), nullable=False)
 
     token = relationship('Token', back_populates='tenants')
 
+
 class UploadedFile(Base):
     __tablename__ = 'uploaded_files'
 
-    id = Column(Integer, primary_key=True)
-    uuid = Column(UUID(as_uuid=True), unique=True, nullable=False, default=uuid_lib.uuid4)
-    user_id = Column(Integer, ForeignKey('users.id'), nullable=False)
-    user_uuid = Column(UUID(as_uuid=True), unique=True, nullable=False, default=uuid_lib.uuid4)
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid_lib.uuid4)
+    user_id = Column(UUID(as_uuid=True), ForeignKey('users.id'), nullable=False)
     filename = Column(String, nullable=False)
     upload_time = Column(DateTime, default=datetime.datetime.now(datetime.timezone.utc))
     status = Column(String, default='Pending')
@@ -66,7 +63,6 @@ class UploadedFile(Base):
     minio_object_name = Column(String, nullable=False)
     error = Column(Text, nullable=True)
 
-    # Relationship to user and parsed invoice data
     user = relationship('User', back_populates='uploads')
     invoices = relationship(
         'InvoiceData', back_populates='uploaded_file', cascade='all, delete'
@@ -76,13 +72,8 @@ class UploadedFile(Base):
 class InvoiceData(Base):
     __tablename__ = 'invoice_data'
 
-    id = Column(Integer, primary_key=True)
-    uuid = Column(UUID(as_uuid=True), unique=True, nullable=False, default=uuid_lib.uuid4)
-    uploaded_file_id = Column(
-        Integer, ForeignKey('uploaded_files.id'), nullable=False
-    )
-    uploaded_file_uuid = Column(UUID(as_uuid=True), unique=True, nullable=False, default=uuid_lib.uuid4)
-    
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid_lib.uuid4)
+    uploaded_file_id = Column(UUID(as_uuid=True), ForeignKey('uploaded_files.id'), nullable=False)
     raw_data = Column(JSON, nullable=False)
     invoice_number = Column(String, nullable=True)
     date = Column(DateTime, nullable=True)
@@ -99,20 +90,14 @@ class InvoiceData(Base):
     change_log = Column(JSON, nullable=True)
 
     uploaded_file = relationship('UploadedFile', back_populates='invoices')
-    items = relationship(
-        'InvoiceLineItem', back_populates='invoice', cascade='all, delete'
-    )
+    items = relationship('InvoiceLineItem', back_populates='invoice', cascade='all, delete')
 
 
 class InvoiceLineItem(Base):
     __tablename__ = 'invoice_line_items'
 
-    id = Column(Integer, primary_key=True)
-    uuid = Column(UUID(as_uuid=True), unique=True, nullable=False, default=uuid_lib.uuid4)
-    invoice_id = Column(
-        Integer, ForeignKey('invoice_data.id'), nullable=False
-    )
-    invoice_uuid = Column(UUID(as_uuid=True), unique=True, nullable=False, default=uuid_lib.uuid4)
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid_lib.uuid4)
+    invoice_id = Column(UUID(as_uuid=True), ForeignKey('invoice_data.id'), nullable=False)
     raw_data = Column(JSON, nullable=False)
     description = Column(String, nullable=True)
     quantity = Column(Float, nullable=True)
