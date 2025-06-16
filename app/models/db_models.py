@@ -1,7 +1,8 @@
 import datetime
+import uuid as uuid_lib
 
-from sqlalchemy import (JSON, UUID, Boolean, Column, DateTime, Float, ForeignKey,
-                        Integer, String, Text)
+from sqlalchemy import (JSON, UUID, Boolean, Column, DateTime, Float,
+                        ForeignKey, Integer, String, Text)
 from sqlalchemy.orm import relationship
 
 from app.core.session import Base
@@ -11,6 +12,7 @@ class User(Base):
     __tablename__ = 'users'
 
     id = Column(Integer, primary_key=True)
+    uuid = Column(UUID(as_uuid=True), unique=True, nullable=False, default=uuid_lib.uuid4)
     email = Column(String(255), unique=True, nullable=False)
     hashed_password = Column(String(255), nullable=False)
     created_at = Column(DateTime, default=datetime.datetime.now(datetime.timezone.utc))
@@ -27,6 +29,7 @@ class Token(Base):
     __tablename__ = 'tokens'
 
     id = Column(Integer, primary_key=True)
+    uuid = Column(UUID(as_uuid=True), unique=True, nullable=False, default=uuid_lib.uuid4)
     user_id = Column(Integer, ForeignKey('users.id'), nullable=False)
     access_token = Column(String, nullable=False)
     refresh_token = Column(String, nullable=False)
@@ -43,6 +46,7 @@ class Tenant(Base):
 
     tenant_id = Column(UUID(as_uuid=True), primary_key=True)
     token_id = Column(Integer, ForeignKey('tokens.id', ondelete='CASCADE'), nullable=False)
+    token_uuid = Column(UUID(as_uuid=True), unique=True, nullable=False, default=uuid_lib.uuid4)
     tenant_type = Column(String(50), nullable=False)
     tenant_name = Column(String(255), nullable=False)
 
@@ -52,7 +56,9 @@ class UploadedFile(Base):
     __tablename__ = 'uploaded_files'
 
     id = Column(Integer, primary_key=True)
+    uuid = Column(UUID(as_uuid=True), unique=True, nullable=False, default=uuid_lib.uuid4)
     user_id = Column(Integer, ForeignKey('users.id'), nullable=False)
+    user_uuid = Column(UUID(as_uuid=True), unique=True, nullable=False, default=uuid_lib.uuid4)
     filename = Column(String, nullable=False)
     upload_time = Column(DateTime, default=datetime.datetime.now(datetime.timezone.utc))
     status = Column(String, default='Pending')
@@ -71,9 +77,11 @@ class InvoiceData(Base):
     __tablename__ = 'invoice_data'
 
     id = Column(Integer, primary_key=True)
+    uuid = Column(UUID(as_uuid=True), unique=True, nullable=False, default=uuid_lib.uuid4)
     uploaded_file_id = Column(
         Integer, ForeignKey('uploaded_files.id'), nullable=False
     )
+    uploaded_file_uuid = Column(UUID(as_uuid=True), unique=True, nullable=False, default=uuid_lib.uuid4)
     
     raw_data = Column(JSON, nullable=False)
     invoice_number = Column(String, nullable=True)
@@ -87,7 +95,6 @@ class InvoiceData(Base):
     vat_amount = Column(Float, nullable=True)
     total_category = Column(String(100), nullable=True)
 
-    # Change tracking
     is_changed = Column(Boolean, default=False)
     change_log = Column(JSON, nullable=True)
 
@@ -101,12 +108,12 @@ class InvoiceLineItem(Base):
     __tablename__ = 'invoice_line_items'
 
     id = Column(Integer, primary_key=True)
+    uuid = Column(UUID(as_uuid=True), unique=True, nullable=False, default=uuid_lib.uuid4)
     invoice_id = Column(
         Integer, ForeignKey('invoice_data.id'), nullable=False
     )
-    # Raw model output
+    invoice_uuid = Column(UUID(as_uuid=True), unique=True, nullable=False, default=uuid_lib.uuid4)
     raw_data = Column(JSON, nullable=False)
-    # Parsed fields
     description = Column(String, nullable=True)
     quantity = Column(Float, nullable=True)
     unit_price = Column(Float, nullable=True)
@@ -115,7 +122,6 @@ class InvoiceLineItem(Base):
     category = Column(String(100), nullable=True)
     tax_type = Column(String(50), nullable=True)
 
-    # Change tracking
     is_changed = Column(Boolean, default=False)
     change_log = Column(JSON, nullable=True)
 
