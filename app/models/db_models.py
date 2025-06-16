@@ -74,6 +74,7 @@ class InvoiceData(Base):
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid_lib.uuid4)
     uploaded_file_id = Column(UUID(as_uuid=True), ForeignKey('uploaded_files.id'), nullable=False)
+
     raw_data = Column(JSON, nullable=False)
     invoice_number = Column(String, nullable=True)
     date = Column(DateTime, nullable=True)
@@ -86,8 +87,7 @@ class InvoiceData(Base):
     vat_amount = Column(Float, nullable=True)
     total_category = Column(String(100), nullable=True)
 
-    is_changed = Column(Boolean, default=False)
-    change_log = Column(JSON, nullable=True)
+    modified_at = Column(DateTime, nullable=True)
 
     uploaded_file = relationship('UploadedFile', back_populates='invoices')
     items = relationship('InvoiceLineItem', back_populates='invoice', cascade='all, delete')
@@ -98,6 +98,7 @@ class InvoiceLineItem(Base):
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid_lib.uuid4)
     invoice_id = Column(UUID(as_uuid=True), ForeignKey('invoice_data.id'), nullable=False)
+
     raw_data = Column(JSON, nullable=False)
     description = Column(String, nullable=True)
     quantity = Column(Float, nullable=True)
@@ -107,7 +108,29 @@ class InvoiceLineItem(Base):
     category = Column(String(100), nullable=True)
     tax_type = Column(String(50), nullable=True)
 
-    is_changed = Column(Boolean, default=False)
-    change_log = Column(JSON, nullable=True)
+    modified_at = Column(DateTime, nullable=True)
 
     invoice = relationship('InvoiceData', back_populates='items')
+
+class InvoiceDataAudit(Base):
+    __tablename__ = 'invoice_data_audit'
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid_lib.uuid4)
+    invoice_data_id = Column(UUID(as_uuid=True), ForeignKey('invoice_data.id'), nullable=False)
+
+    changed_at = Column(DateTime, default=datetime.datetime.now(datetime.timezone.utc), nullable=False)
+    field_name = Column(String, nullable=False)
+    old_value = Column(Text, nullable=True)
+    new_value = Column(Text, nullable=True)
+
+
+class InvoiceLineItemAudit(Base):
+    __tablename__ = 'invoice_line_item_audit'
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid_lib.uuid4)
+    line_item_id = Column(UUID(as_uuid=True), ForeignKey('invoice_line_items.id'), nullable=False)
+
+    changed_at = Column(DateTime, default=datetime.datetime.now(datetime.timezone.utc), nullable=False)
+    field_name = Column(String, nullable=False)
+    old_value = Column(Text, nullable=True)
+    new_value = Column(Text, nullable=True)
