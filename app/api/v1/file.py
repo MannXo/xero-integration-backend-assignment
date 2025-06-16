@@ -45,11 +45,12 @@ async def upload_file(
         )
     # Rewind file for MinIO
     uploaded_file.file.seek(0)
-
-    object_key = f"{current_user.id}/{uuid4()}_{uploaded_file.filename}"
+    generated_uuid = uuid4()
+    object_key = f"{current_user.id}/{generated_uuid}_{uploaded_file.filename}"
     upload_file_to_minio(uploaded_file.file, object_key, uploaded_file.content_type)
 
     uploaded = UploadedFile(
+        id=generated_uuid,
         user_id=current_user.id,
         filename=uploaded_file.filename,
         minio_object_name=object_key,
