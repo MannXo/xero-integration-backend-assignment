@@ -19,6 +19,8 @@ class User(Base):
     subscription_plan = Column(String(50), default='Free')
     monthly_usage = Column(Integer, default=0)
     usage_limit = Column(Integer, default=100)
+    usage_reset_at = Column(DateTime, default=datetime.datetime.now(datetime.timezone.utc))
+
 
     tokens = relationship('Token', back_populates='user', cascade='all, delete')
     uploads = relationship('UploadedFile', back_populates='user', cascade='all, delete')
