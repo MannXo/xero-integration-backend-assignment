@@ -1,14 +1,15 @@
 from fastapi import FastAPI, Request
+from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from sqlalchemy.orm import Session
 from starlette.middleware.sessions import SessionMiddleware
 
-from app.api.v1 import api_router 
+import app.models.db_models as db_models
+from app.api.v1 import api_router
 from app.config import settings
 from app.core.logging import setup_logging
 from app.core.session import Base, engine, get_db
-import app.models.db_models as db_models
 
 setup_logging()
 
@@ -22,24 +23,6 @@ app.add_middleware(SessionMiddleware, secret_key="your-secret-key")
 
 app.include_router(api_router, prefix="/api/v1")
 
-
-@app.get("/")
-async def index(request: Request):
-    db: Session = get_db()
-    files = db.query(db_models.UploadedFile).order_by(db_models.UploadedFile.upload_time.desc()).all()
-
-    any_processed = any(f.status == "Processed" for f in files)
-    any_pending = any(f.status == "Pending" for f in files)
-
-    return templates.TemplateResponse("index.html", {
-        "request": request,
-        "access_token": request.session.get("access_token"),
-        "refresh_token": request.session.get("refresh_token"),
-        "tenants": request.session.get("tenants", []),
-        "selected_tenant_id": request.session.get("tenants", [{}])[0].get("tenantId", ""),
-        "files": files,
-        "max_size_mb": settings.max_file_size_mb,
-        "any_processed": any_processed,
-        "any_pending": any_pending
-    })
-
+@app.get("/", response_class=HTMLResponse)
+async def read_root(request: Request):
+    return templates.TemplateResponse("index.html", {"request": request})
