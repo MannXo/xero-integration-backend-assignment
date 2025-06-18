@@ -1,4 +1,5 @@
 import datetime
+from typing import List
 
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import RedirectResponse
@@ -13,27 +14,38 @@ from app.config import settings
 from app.core.dependencies import get_current_user
 from app.core.session import get_db
 from app.models.db_models import InvoiceData, Tenant, Token, UploadedFile, User
+from app.models.schemas import TenantResponse
 from app.services.xero_service import (create_invoice, get_access_token,
                                        get_connections, token_required)
 
 router = APIRouter()
 
 
-@router.get("/auth/xero")
-async def authorize_xero():
+@router.get("/auth")
+async def authorize_xero(current_user: User = Depends(get_current_user)):
     auth_url = (
         f"https://login.xero.com/identity/connect/authorize?"
         f"client_id={settings.xero_client_id}&response_type=code&"
-        f"redirect_uri={settings.xero_redirect_uri}&scope=accounting.transactions"
+        f"redirect_uri={settings.xero_redirect_uri}&scope=accounting.transactions&"
+        f"state={current_user.id}"
     )
 
-    return RedirectResponse(auth_url)
+    return {"auth_url": auth_url}
 
-@router.get("/auth/xero/callback")
-async def xero_callback(request: Request, code: str,
+@router.get("/auth/callback")
+async def xero_callback(
+                    request: Request, 
+                    code: str,
+                    state: str,
                     db: AsyncSession = Depends(get_db),
-                    current_user: User = Depends(get_current_user),
 ):
+
+    user_result = await db.execute(select(User).where(User.id == state))
+    current_user = user_result.scalars().first()
+
+    if not current_user:
+        raise HTTPException(status_code=400, detail="Invalid user")
+
     tokens = await get_access_token(code)
     connections = await get_connections(tokens["access_token"])
     obtained_at = datetime.datetime.now(datetime.timezone.utc)
@@ -69,7 +81,6 @@ async def xero_callback(request: Request, code: str,
         tenant = Tenant(
             token_id=token_to_use.id,
             tenant_id=conn["tenantId"],
-            auth_event_id=conn["authEventId"],
             tenant_type=conn["tenantType"],
             tenant_name=conn["tenantName"]
         )
@@ -81,7 +92,7 @@ async def xero_callback(request: Request, code: str,
     return RedirectResponse("/")
 
 
-@router.post("/xero/sync")
+@router.post("/sync")
 @token_required()
 async def sync_invoices(
     request: Request,
@@ -149,3 +160,29 @@ async def sync_invoices(
 
     logger.info(f"Xero sync summary - Success: {success}, Failed: {failed}")
     return RedirectResponse("/", status_code=303)
+
+@router.get("/tenants", response_model=List[TenantResponse])
+async def get_user_tenants(
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    tokens_result = await db.execute(
+        select(Token).where(Token.user_id == current_user.id, Token.revoked == False)
+    )
+    tokens = tokens_result.scalars().all()
+
+    if not tokens:
+        return []
+
+    tenants_result = await db.execute(
+        select(Tenant).where(Tenant.token_id.in_([t.id for t in tokens]))
+    )
+    tenants = tenants_result.scalars().all()
+
+    return [
+        {
+            "tenantId": str(t.tenant_id),
+            "tenantName": t.tenant_name
+        }
+        for t in tenants
+    ]
