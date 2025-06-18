@@ -5,7 +5,7 @@ from pydantic import BaseModel
 
 
 class FileProcessRequest(BaseModel):
-    file_ids: List[int]
+    file_ids: List[str]
 
 class InvoiceLineItemCorrection(BaseModel):
     id: str
@@ -30,3 +30,23 @@ class InvoiceCorrectionRequest(BaseModel):
     total_category: Optional[str]
 
     items: Optional[List[InvoiceLineItemCorrection]]
+
+class UsageResponse(BaseModel):
+    email: str
+    subscription_plan: str
+    monthly_usage: int
+    usage_limit: int
+    usage_reset_at: Optional[datetime]
+
+
+class UserProfileResponse(BaseModel):
+    email: str
+    subscription_plan: str
+    monthly_usage: int
+    usage_limit: int
+    usage_reset_at: Optional[datetime]
+    created_at: datetime
+
+class TenantResponse(BaseModel):
+    tenantId: str
+    tenantName: str
