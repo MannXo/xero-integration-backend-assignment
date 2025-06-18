@@ -1,8 +1,9 @@
-from datetime import datetime
+import datetime
 from io import BytesIO
+from typing import List
 from uuid import uuid4
 
-from fastapi import APIRouter, Depends, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from fastapi.responses import StreamingResponse
 from loguru import logger
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -25,45 +26,59 @@ ALLOWED_TYPES = {
     "image/png": ".png"
 }
 
+
 @router.post("/upload")
-async def upload_file(
-    uploaded_file: UploadFile,
+async def upload_files(
+    files: List[UploadFile] = File(...),
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    if not uploaded_file:
-        raise HTTPException(status_code=400, detail="No file uploaded")
+    if not files:
+        raise HTTPException(status_code=400, detail="No files uploaded")
+    
+    uploaded_files = []
+    for uploaded_file in files:
+        if uploaded_file.content_type not in ALLOWED_TYPES:
+            raise HTTPException(
+                status_code=400, 
+                detail=f"Unsupported file type for {uploaded_file.filename}"
+            )
 
-    if uploaded_file.content_type not in ALLOWED_TYPES:
-        raise HTTPException(status_code=400, detail="Unsupported file type")
+        content = await uploaded_file.read()
+        if len(content) > MAX_MB * 1024 * 1024:
+            raise HTTPException(
+                status_code=400,
+                detail=f"File {uploaded_file.filename} too large. Max allowed size is {MAX_MB} MB"
+            )
+        
+        # Rewind file for MinIO
+        uploaded_file.file.seek(0)
+        generated_uuid = uuid4()
+        object_key = f"{current_user.id}/{generated_uuid}_{uploaded_file.filename}"
+        upload_file_to_minio(uploaded_file.file, object_key, uploaded_file.content_type)
 
-    content = await uploaded_file.read()
-    if len(content) > MAX_MB * 1024 * 1024:
-        raise HTTPException(
-            status_code=400,
-            detail=f"File too large. Max allowed size is {MAX_MB} MB"
+        uploaded = UploadedFile(
+            id=generated_uuid,
+            user_id=current_user.id,
+            filename=uploaded_file.filename,
+            minio_object_name=object_key,
+            upload_time=datetime.datetime.now(datetime.timezone.utc),
+            status="Pending",
         )
-    # Rewind file for MinIO
-    uploaded_file.file.seek(0)
-    generated_uuid = uuid4()
-    object_key = f"{current_user.id}/{generated_uuid}_{uploaded_file.filename}"
-    upload_file_to_minio(uploaded_file.file, object_key, uploaded_file.content_type)
+        db.add(uploaded)
+        uploaded_files.append({
+            "file_id": uploaded.id,
+            "filename": uploaded_file.filename
+        })
 
-    uploaded = UploadedFile(
-        id=generated_uuid,
-        user_id=current_user.id,
-        filename=uploaded_file.filename,
-        minio_object_name=object_key,
-        path=object_key,
-        upload_time=datetime.utcnow(),
-        status="Pending",
-    )
-    db.add(uploaded)
     await db.commit()
 
-    logger.info(f"User {current_user.id} uploaded file: {uploaded_file.filename}")
+    logger.info(f"User {current_user.id} uploaded {len(files)} files")
 
-    return {"message": "File uploaded successfully", "file_id": uploaded.id}
+    return {
+        "message": f"{len(files)} files uploaded successfully", 
+        "files": uploaded_files
+    }
 
 
 @router.get("/list_files")
