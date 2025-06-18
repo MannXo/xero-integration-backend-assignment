@@ -13,8 +13,11 @@ router = APIRouter()
 
 
 @router.post("/process")
-async def process_invoices(payload: FileProcessRequest):
-    process_invoices_task.delay(payload.file_ids)
+async def process_invoices(
+    payload: FileProcessRequest,
+    db = Depends(get_db),
+    current_user: User = Depends(get_current_user)):
+    process_invoices_task.delay(payload.file_ids, current_user.id)
     return JSONResponse(content={"status": "Processing started."})
 
 @router.patch("/invoices/{invoice_id}/corrections")
