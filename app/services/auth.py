@@ -1,11 +1,15 @@
-from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.future import select
-from fastapi import HTTPException
 from datetime import timedelta
 
-from app.models.db_models import User
-from app.core.security import hash_password, verify_password, create_access_token
+from fastapi import HTTPException, status
+from jose import JWTError, jwt
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.future import select
+
 from app.config import settings
+from app.core.security import (create_access_token, hash_password,
+                               verify_password)
+from app.models.db_models import User
+
 
 async def get_user_by_email(session: AsyncSession, email: str):
     result = await session.execute(select(User).where(User.email == email))
@@ -29,6 +33,13 @@ async def create_user(session: AsyncSession, email: str, password: str):
     await session.commit()
     await session.refresh(user)
     return user
+
+def decode_token(token: str):
+    try:
+        payload = jwt.decode(token, settings.secret_key, algorithms=[settings.algorithm])
+        return payload
+    except JWTError:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token")
 
 def generate_tokens(user: User):
     data = {"sub": str(user.id), "email": user.email}
