@@ -44,7 +44,8 @@
         </table>
 
         <hr>
-
+        <a href="/dashboard" class="bg-green-500 text-white px-4 py-2 rounded inline-block mb-4">Correct Invoices</a>
+        
         <h3>Process Files</h3>
         <button onclick="processFiles()">Process Pending</button>
 
@@ -52,7 +53,7 @@
 
         <h3>Sync to Xero</h3>
         <select id="tenant-select"></select>
-        <button onclick="syncToXero()">Sync</button>
+        <button onclick="syncToXero()" class="bg-blue-500 text-white px-4 py-2 rounded">Sync</button>
 
         <hr>
         <button onclick="logout()">Logout</button>
@@ -210,35 +211,56 @@ async function processFiles() {
     }
 }
 
-        async function fetchTenants() {
+    async function fetchTenants() {
+        try {
             const res = await fetch(`${apiBase}/xero/tenants`, {
                 headers: { Authorization: `Bearer ${localStorage.getItem("token")}` }
             });
+            if (!res.ok) throw new Error("Failed to fetch tenants");
             const tenants = await res.json();
             const select = document.getElementById("tenant-select");
-            select.innerHTML = "";
-            tenants.forEach(t => {
-                select.innerHTML += `<option value="${t.tenantId}">${t.tenantName}</option>`;
+            tenants.forEach(tenant => {
+                const option = document.createElement("option");
+                option.value = tenant.tenant_id;
+                option.textContent = tenant.tenant_name || `Tenant ${tenant.tenant_id}`;
+                select.appendChild(option);
             });
+        } catch (error) {
+            console.error("Error fetching tenants:", error);
+            alert("Failed to load tenants. Please try again.");
         }
+    }
 
-        async function syncToXero() {
-            const tenantId = document.getElementById("tenant-select").value;
+
+    async function syncToXero() {
+        const tenantId = document.getElementById("tenant-select").value;
+        if (!tenantId) {
+            alert("Please select a tenant.");
+            return;
+        }
+        const payload = {tenant_id: tenantId };
+        console.log("Sending sync payload:", payload);
+        try {
             const res = await fetch(`${apiBase}/xero/sync`, {
                 method: "POST",
                 headers: {
                     Authorization: `Bearer ${localStorage.getItem("token")}`,
                     "Content-Type": "application/json"
                 },
-                body: JSON.stringify({ tenant_id: tenantId })
+                body: JSON.stringify(payload)
             });
-
             if (res.ok) {
-                alert("Sync started.");
+                alert("Sync started. Check logs for details.");
+                window.location.reload();
             } else {
-                alert("Sync failed.");
+                const error = await res.json();
+                alert(`Sync failed: ${error.detail || "Unknown error"}`);
             }
+        } catch (error) {
+            console.error("Error syncing to Xero:", error);
+            alert("Sync failed. Please try again.");
         }
+    }
 
         if (localStorage.getItem("token")) loadMain();
     </script>
