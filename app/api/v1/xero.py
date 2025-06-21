@@ -7,15 +7,15 @@ from loguru import logger
 from sqlalchemy import delete
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.future import select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 from starlette.requests import Request
 
 from app.config import settings
 from app.core.dependencies import get_current_user
 from app.core.session import get_db
 from app.models.db_models import InvoiceData, Tenant, Token, UploadedFile, User
-from app.models.schemas import TenantResponse
-from app.services.xero_service import (create_invoice, get_access_token,
+from app.models.schemas import SyncRequest, TenantResponse
+from app.services.xero_service import (create_invoice, ensure_token, get_access_token,
                                        get_connections, token_required)
 
 router = APIRouter()
@@ -93,15 +93,13 @@ async def xero_callback(
 
 
 @router.post("/sync")
-@token_required()
 async def sync_invoices(
-    request: Request,
-    tenant_id: str,
+    sync_request: SyncRequest,
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(get_current_user),
-    access_token: str = None
+    current_user: User = Depends(get_current_user)
 ):
-    
+    logger.info(f"Received sync request: {sync_request.dict()}")
+    tenant_id = sync_request.tenant_id
     stmt = (
         select(Tenant)
         .join(Token)
@@ -126,35 +124,41 @@ async def sync_invoices(
     )
     result = await db.execute(stmt)
     processed_files = result.scalars().all()
-
+    processed_files_data = [
+        {"id": f.id, "filename": f.filename} for f in processed_files
+    ]
     success, failed = 0, 0
 
-    for file in processed_files:
+    for file in processed_files_data:
+        file_id = file["id"]
+        filename = file["filename"]
         try:
-            stmt = select(InvoiceData).where(InvoiceData.uploaded_file_id == file.id)
+            stmt = select(InvoiceData).where(InvoiceData.uploaded_file_id == file_id).options(selectinload(InvoiceData.items))
             result = await db.execute(stmt)
             invoice = result.scalars().first()
 
             if not invoice:
-                logger.error(f"No invoice data found for file: {file.filename}")
+                logger.error(f"No invoice data found for file: {filename}")
                 failed += 1
                 continue
 
-            logger.info(f"Processing file {file.filename} to sync with Xero")
-
-            status_code, resp = await create_invoice(invoice, tenant_id, access_token)
+            logger.info(f"Processing file {filename} to sync with Xero")
+            status_code, resp = await create_invoice(invoice, tenant_id, db=db, current_user=current_user)
 
             if 200 <= status_code < 300:
-                file.status = "Published"
+                file_stmt = select(UploadedFile).where(UploadedFile.id == file_id)
+                file_result = await db.execute(file_stmt)
+                file_obj = file_result.scalars().first()
+                file_obj.status = "Published"
                 await db.commit()
-                logger.info(f"Successfully synced {file.filename}")
+                logger.info(f"Successfully synced {filename}")
                 success += 1
             else:
-                logger.error(f"Failed to sync {file.filename}, status: {status_code}, response: {resp}")
+                logger.error(f"Failed to sync {filename}, status: {status_code}, response: {resp}")
                 failed += 1
 
         except Exception as e:
-            logger.error(f"Exception syncing {file.filename}: {e}")
+            logger.error(f"Exception syncing {filename}: {e}")
             await db.rollback()
             failed += 1
 
@@ -181,8 +185,8 @@ async def get_user_tenants(
 
     return [
         {
-            "tenantId": str(t.tenant_id),
-            "tenantName": t.tenant_name
+            "tenant_id": str(t.tenant_id),
+            "tenant_name": t.tenant_name
         }
         for t in tenants
     ]
