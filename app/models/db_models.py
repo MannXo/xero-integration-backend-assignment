@@ -118,7 +118,7 @@ class InvoiceDataAudit(Base):
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid_lib.uuid4)
     invoice_data_id = Column(UUID(as_uuid=True), ForeignKey('invoice_data.id'), nullable=False)
 
-    changed_at = Column(DateTime(timezone=True), default=datetime.datetime.now(datetime.timezone.utc), nullable=False)
+    modified_at = Column(DateTime(timezone=True), default=datetime.datetime.now(datetime.timezone.utc), nullable=False)
     field_name = Column(String, nullable=False)
     old_value = Column(Text, nullable=True)
     new_value = Column(Text, nullable=True)
@@ -130,7 +130,7 @@ class InvoiceLineItemAudit(Base):
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid_lib.uuid4)
     line_item_id = Column(UUID(as_uuid=True), ForeignKey('invoice_line_items.id'), nullable=False)
 
-    changed_at = Column(DateTime, default=datetime.datetime.now(datetime.timezone.utc), nullable=False)
+    modified_at = Column(DateTime(timezone=True), default=datetime.datetime.now(datetime.timezone.utc), nullable=False)
     field_name = Column(String, nullable=False)
     old_value = Column(Text, nullable=True)
     new_value = Column(Text, nullable=True)
