@@ -69,12 +69,13 @@ def token_required():
     def decorator(func):
         @wraps(func)
         async def wrapper(*args, **kwargs):
-            request: Request = kwargs.get("request")
             db: AsyncSession = kwargs.get("db")
-            current_user: User = kwargs.get("current_user") or await get_current_user(request)
+            current_user: User = kwargs.get("current_user")
 
-            if request is None or db is None or current_user is None:
-                raise HTTPException(500, detail="Request, DB session, or current_user not found")
+            if db is None or current_user is None:
+                error_msg = f"Missing dependencies: db={db is None}, current_user={current_user is None}"
+                logger.error(f"{error_msg}")
+                raise HTTPException(500, detail=error_msg)
 
             result = await db.execute(
                 select(Token)
@@ -106,7 +107,6 @@ def token_required():
             return await func(*args, **kwargs)
         return wrapper
     return decorator
-
 
 
 def to_xero_invoice_from_db(invoice: InvoiceData) -> Dict:
@@ -150,11 +150,10 @@ def to_xero_invoice_from_db(invoice: InvoiceData) -> Dict:
         xero_invoice["Invoices"][0]["LineItems"].append(xero_item)
 
     return xero_invoice
-
-
-async def create_invoice(invoice_data, xero_tenant_id, access_token):
+@token_required()
+async def create_invoice(invoice_data, xero_tenant_id, access_token, db, current_user):
     xero_invoice = to_xero_invoice_from_db(invoice_data)
-    logger.info("invoice created")
+    logger.info("invoice ready")
     url = "https://api.xero.com/api.xro/2.0/Invoices"
     headers = {
         "Authorization": f"Bearer {access_token}",
