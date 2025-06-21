@@ -15,8 +15,8 @@ from app.core.dependencies import get_current_user
 from app.core.session import get_db
 from app.models.db_models import InvoiceData, Tenant, Token, UploadedFile, User
 from app.models.schemas import SyncRequest, TenantResponse
-from app.services.xero_service import (create_invoice, ensure_token, get_access_token,
-                                       get_connections, token_required)
+from app.services.xero_service import (create_invoice, get_access_token,
+                                       get_connections)
 
 router = APIRouter()
 
