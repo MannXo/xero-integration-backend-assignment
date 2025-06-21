@@ -38,7 +38,6 @@ class UsageResponse(BaseModel):
     usage_limit: int
     usage_reset_at: Optional[datetime]
 
-
 class UserProfileResponse(BaseModel):
     email: str
     subscription_plan: str
@@ -48,5 +47,8 @@ class UserProfileResponse(BaseModel):
     created_at: datetime
 
 class TenantResponse(BaseModel):
-    tenantId: str
-    tenantName: str
+    tenant_id: str
+    tenant_name: str
+
+class SyncRequest(BaseModel):
+    tenant_id: str
