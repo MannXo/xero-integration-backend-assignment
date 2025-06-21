@@ -83,7 +83,7 @@
         async function fetchInvoices() {
             try {
                 const response = await fetch('/api/v1/invoice/processed-invoices', {
-                    headers: { 'Authorization': `Bearer ${localStorage.getItem('token')}` }
+                    headers: { 'Authorization': `Bearer ${localStorage.getItem('token')}` }, credentials: "include"
                 });
                 if (!response.ok) throw new Error('Failed to fetch invoices');
                 invoices = await response.json();
@@ -166,6 +166,7 @@
             try {
                 const response = await fetch(`/api/v1/invoice/${invoice.id}/corrections`, {
                     method: 'PATCH',
+                    credentials: "include",
                     headers: {
                         'Authorization': `Bearer ${localStorage.getItem('token')}`,
                         'Content-Type': 'application/json'
