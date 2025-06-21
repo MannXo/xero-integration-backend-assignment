@@ -1,9 +1,14 @@
 import datetime
-from typing import Dict, Any
+import uuid
+from typing import Any, Dict
 
 from sqlalchemy.ext.asyncio import AsyncSession
-from app.models.db_models import InvoiceData, InvoiceDataAudit, InvoiceLineItemAudit
-import uuid
+from sqlalchemy.future import select
+from sqlalchemy.orm import selectinload
+
+from app.models.db_models import (InvoiceData, InvoiceDataAudit,
+                                  InvoiceLineItemAudit)
+
 
 async def apply_invoice_corrections(
     db: AsyncSession,
@@ -14,8 +19,11 @@ async def apply_invoice_corrections(
     Applies corrections to InvoiceData and InvoiceLineItems, logs audits.
     `corrections` is a dict parsed from InvoiceCorrectionRequest.
     """
-
-    invoice: InvoiceData = await db.get(InvoiceData, invoice_id)
+    result = await db.execute(select(InvoiceData)
+    .where(InvoiceData.id == invoice_id)
+    .options(selectinload(InvoiceData.items)))
+    invoice: InvoiceData = result.scalars().first()
+    
     if not invoice:
         raise ValueError("Invoice not found")
 
@@ -47,7 +55,6 @@ async def apply_invoice_corrections(
                 audit = InvoiceDataAudit(
                     id=uuid.uuid4(),
                     invoice_data_id=invoice.id,
-                    changed_at=datetime.datetime.now(datetime.timezone.utc),
                     field_name=field,
                     old_value=to_str(old_value),
                     new_value=to_str(new_value),
@@ -82,7 +89,6 @@ async def apply_invoice_corrections(
                         item_updated = True
                         audit = InvoiceLineItemAudit(
                             line_item_id=db_item.id,
-                            changed_at=datetime.datetime.now(datetime.timezone.utc),
                             field_name=field,
                             old_value=to_str(old_value),
                             new_value=to_str(new_value),
