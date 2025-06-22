@@ -70,7 +70,6 @@
 
             const res = await fetch(`${apiBase}/auth/login`, {
                 method: "POST",
-                credentials: "include"
                 body: form
             });
 
@@ -94,7 +93,7 @@
 
             const headers = { Authorization: `Bearer ${localStorage.getItem("token")}` };
 
-            const res = await fetch(`${apiBase}/user/me`, { headers }, credentials: "include");
+            const res = await fetch(`${apiBase}/user/me`, { headers });
             const user = await res.json();
 
             document.getElementById("user-email").innerText = user.email;
@@ -118,7 +117,6 @@
 
             const res = await fetch(`${apiBase}/files/upload`, {
                 method: "POST",
-                credentials: "include",
                 headers: { Authorization: `Bearer ${localStorage.getItem("token")}` },
                 body: formData
             });
@@ -136,7 +134,6 @@ document.getElementById("xero-auth-btn").onclick = async () => {
 
     const res = await fetch(`${apiBase}/xero/auth/`, {
         method: "GET",
-        credentials: "include",
         headers: {
             Authorization: `Bearer ${token}`
         }
@@ -155,7 +152,7 @@ document.getElementById("xero-auth-btn").onclick = async () => {
 };
         async function fetchFiles() {
             const res = await fetch(`${apiBase}/files/list_files`, {
-                headers: { Authorization: `Bearer ${localStorage.getItem("token")}` },credentials: "include"
+                headers: { Authorization: `Bearer ${localStorage.getItem("token")}` }
             });
             const files = await res.json();
             const table = document.getElementById("file-table");
@@ -180,8 +177,7 @@ async function processFiles() {
     // Fetch pending files
     const resFiles = await fetch(`${apiBase}/files/list_files`, {
         headers: { Authorization: `Bearer ${token}` }
-
-    },credentials: "include");
+    });
     if (!resFiles.ok) {
         alert("Failed to fetch files.");
         return;
@@ -199,7 +195,6 @@ async function processFiles() {
     // Send POST request with file_ids
     const res = await fetch(`${apiBase}/invoice/process`, {
         method: "POST",
-        credentials: "include",
         headers: {
             Authorization: `Bearer ${token}`,
             "Content-Type": "application/json"
@@ -219,7 +214,7 @@ async function processFiles() {
     async function fetchTenants() {
         try {
             const res = await fetch(`${apiBase}/xero/tenants`, {
-                headers: { Authorization: `Bearer ${localStorage.getItem("token")}` },credentials: "include"
+                headers: { Authorization: `Bearer ${localStorage.getItem("token")}` }
             });
             if (!res.ok) throw new Error("Failed to fetch tenants");
             const tenants = await res.json();
@@ -248,7 +243,6 @@ async function processFiles() {
         try {
             const res = await fetch(`${apiBase}/xero/sync`, {
                 method: "POST",
-                credentials: "include",
                 headers: {
                     Authorization: `Bearer ${localStorage.getItem("token")}`,
                     "Content-Type": "application/json"
