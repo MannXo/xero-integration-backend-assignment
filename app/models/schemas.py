@@ -15,7 +15,6 @@ class InvoiceLineItemCorrection(BaseModel):
     line_total: Optional[float]
     line_vat: Optional[float]
     category: Optional[str]
-    tax_type: Optional[str]
 
 class InvoiceCorrectionRequest(BaseModel):
     invoice_number: Optional[str]

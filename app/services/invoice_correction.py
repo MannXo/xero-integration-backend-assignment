@@ -70,7 +70,7 @@ async def apply_invoice_corrections(
         items_db = {str(item.id): item for item in invoice.items}
         line_item_fields = [
             "description", "quantity", "unit_price", "line_total",
-            "line_vat", "category", "tax_type"
+            "line_vat", "category"
         ]
 
         for item_corr in items_corrections:

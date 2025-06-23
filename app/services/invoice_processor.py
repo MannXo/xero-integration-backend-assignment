@@ -249,12 +249,11 @@ async def process_selected_files(file: UploadedFile, db: AsyncSession, user: Use
         for item in result.get("items", []):
             line_item = InvoiceLineItem(
                 description=item.get("description", ""),
-                quantity=safe_float(value=result.get("quantity"), field_name="quantity"),
-                unit_price=safe_float(value=result.get("unit_price"), field_name="unit_price"),
-                line_total=safe_float(value=result.get("line_total"), field_name="line_total"),
-                line_vat=safe_float(value=result.get("line_vat"), field_name="line_vat"),
+                quantity=safe_float(value=item.get("quantity"), field_name="quantity"),
+                unit_price=safe_float(value=item.get("unit_price"), field_name="unit_price"),
+                line_total=safe_float(value=item.get("line_total"), field_name="line_total"),
+                line_vat=safe_float(value=item.get("line_vat"), field_name="line_vat"),
                 category=item.get("category", ""),
-                tax_type=item.get("tax_type", "NONE"),
             )
             invoice_db.items.append(line_item)
 
