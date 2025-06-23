@@ -106,7 +106,6 @@ class InvoiceLineItem(Base):
     line_total = Column(Float, nullable=True)
     line_vat = Column(Float, nullable=True)
     category = Column(String(100), nullable=True)
-    tax_type = Column(String(50), nullable=True)
 
     modified_at = Column(DateTime(timezone=True), nullable=True)
 
