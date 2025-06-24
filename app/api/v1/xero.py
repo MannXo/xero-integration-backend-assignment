@@ -14,14 +14,14 @@ from app.config import settings
 from app.core.dependencies import get_current_user
 from app.core.session import get_db
 from app.models.db_models import InvoiceData, Tenant, Token, UploadedFile, User
-from app.models.schemas import SyncRequest, TenantResponse
+from app.models.schemas import SyncRequest, TenantResponse, XeroAuthResponse
 from app.services.xero_service import (create_invoice, get_access_token,
                                        get_connections)
 
 router = APIRouter()
 
 
-@router.get("/auth")
+@router.get("/auth", response_model=XeroAuthResponse)
 async def authorize_xero(current_user: User = Depends(get_current_user)):
     auth_url = (
         f"https://login.xero.com/identity/connect/authorize?"

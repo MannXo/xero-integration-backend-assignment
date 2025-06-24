@@ -120,6 +120,8 @@ class UserProfileResponse(BaseModel):
     class Config:
         orm_mode = True
 
+class XeroAuthResponse(BaseModel):
+    auth_url: str
 
 class TenantResponse(BaseModel):
     tenant_id: str
