@@ -19,7 +19,7 @@ from app.services.minio_client import (delete_file_from_minio,
                                        get_file_from_minio,
                                        upload_file_to_minio)
 
-router = APIRouter()
+router = APIRouter(tags=["File"])
 MAX_MB = float(settings.max_file_size_mb)
 ALLOWED_TYPES = {
     "application/pdf": ".pdf",
@@ -34,6 +34,7 @@ async def upload_files(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
+    """Upload one or more invoice files (PDF, JPG, PNG) to Storage."""
     if not files:
         raise HTTPException(status_code=400, detail="No files uploaded")
     
@@ -87,6 +88,7 @@ async def list_files(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
+    """List uploaded files for the authenticated user."""
     try:
         result = await db.execute(select(UploadedFile).where(UploadedFile.user_id == current_user.id))
         files = result.scalars().all()
@@ -112,6 +114,7 @@ async def download_file(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
+    """Download a previously uploaded file by its ID."""
     try:
         file = await db.get(UploadedFile, file_id)
         if not file or file.user_id != current_user.id:
@@ -140,6 +143,7 @@ async def delete_file(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
+    """Delete a previously uploaded file by its ID."""
     try:
         file = await db.get(UploadedFile, file_id)
         if not file or file.user_id != current_user.id:

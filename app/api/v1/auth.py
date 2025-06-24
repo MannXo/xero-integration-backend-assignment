@@ -6,17 +6,19 @@ from app.core.session import get_db
 from app.models.schemas import RegisterResponse, LoginResponse
 from app.services.auth import authenticate_user, create_user, generate_token
 
-router = APIRouter()
+router = APIRouter(tags=["Auth"])
 
 
 @router.post("/register", response_model=RegisterResponse)
 async def register_user(form_data: OAuth2PasswordRequestForm = Depends(), db: AsyncSession = Depends(get_db)):
+    """Register a new user with email and password."""
     user = await create_user(db, email=form_data.username, password=form_data.password)
     return RegisterResponse(msg="User created", user_id=user.id)
 
 
 @router.post("/login", response_model=LoginResponse)
 async def login(form_data: OAuth2PasswordRequestForm = Depends(), db: AsyncSession = Depends(get_db)):
+    """Authenticate a user and return JWT access token."""
     user = await authenticate_user(db, form_data.username, form_data.password)
     if not user:
         raise HTTPException(status_code=401, detail="Invalid credentials")

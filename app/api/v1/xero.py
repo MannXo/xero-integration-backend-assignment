@@ -7,7 +7,7 @@ from loguru import logger
 from sqlalchemy import delete
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.future import select
-from sqlalchemy.orm import Session, selectinload
+from sqlalchemy.orm import selectinload
 from starlette.requests import Request
 
 from app.config import settings
@@ -18,11 +18,12 @@ from app.models.schemas import SyncRequest, TenantResponse, XeroAuthResponse
 from app.services.xero_service import (create_invoice, get_access_token,
                                        get_connections)
 
-router = APIRouter()
+router = APIRouter(tags=["Xero"])
 
 
 @router.get("/auth", response_model=XeroAuthResponse)
 async def authorize_xero(current_user: User = Depends(get_current_user)):
+    """Generate the Xero authorization URL for the user to connect their account."""
     auth_url = (
         f"https://login.xero.com/identity/connect/authorize?"
         f"client_id={settings.xero_client_id}&response_type=code&"
@@ -39,7 +40,7 @@ async def xero_callback(
                     state: str,
                     db: AsyncSession = Depends(get_db),
 ):
-
+    """Handle OAuth2 callback from Xero and store tenant tokens."""
     user_result = await db.execute(select(User).where(User.id == state))
     current_user = user_result.scalars().first()
 
@@ -98,6 +99,7 @@ async def sync_invoices(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
+    """Manually trigger syncing of processed invoices to a connected Xero tenant."""
     logger.info(f"Received sync request: {sync_request.dict()}")
     tenant_id = sync_request.tenant_id
     stmt = (

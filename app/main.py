@@ -1,15 +1,13 @@
 from fastapi import FastAPI, Request
+from fastapi.openapi.utils import get_openapi
 from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
-from sqlalchemy.orm import Session
 from starlette.middleware.sessions import SessionMiddleware
 
 import app.models.db_models as db_models
 from app.api.v1 import api_router
-from app.config import settings
 from app.core.logging import setup_logging
-from app.core.session import Base, engine, get_db
 
 setup_logging()
 
@@ -30,3 +28,29 @@ async def read_root(request: Request):
 @app.get("/dashboard")
 async def read_dashboard(request: Request):
     return templates.TemplateResponse("dashboard.html", {"request": request})
+
+@app.get("/openapi.json", include_in_schema=False)
+def custom_openapi():
+    if app.openapi_schema:
+        return app.openapi_schema
+    openapi_schema = get_openapi(
+        title="Xero Integration Backend API",
+        version="0.1.0",
+        description="Upload invoices, sync with Xero, and manage tenant data securely.",
+        routes=app.routes,
+    )
+    openapi_schema["components"]["securitySchemes"] = {
+        "BearerAuth": {
+            "type": "http",
+            "scheme": "bearer",
+            "bearerFormat": "JWT"
+        }
+    }
+    # Apply globally
+    for path in openapi_schema["paths"].values():
+        for method in path.values():
+            method["security"] = [{"BearerAuth": []}]
+    app.openapi_schema = openapi_schema
+    return app.openapi_schema
+
+app.openapi = custom_openapi

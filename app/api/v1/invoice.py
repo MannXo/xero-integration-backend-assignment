@@ -15,14 +15,14 @@ from app.models.schemas import (FileProcessRequest, InvoiceCorrectionRequest,
 from app.services.invoice_correction import apply_invoice_corrections
 from app.tasks.invoice_tasks import process_invoices_task
 
-router = APIRouter()
+router = APIRouter(tags=["Invoice"])
 
 
 @router.post("/process")
 async def process_invoices(
     payload: FileProcessRequest,
-    db = Depends(get_db),
     current_user: User = Depends(get_current_user)):
+    """Start background processing for uploaded invoice files."""
     process_invoices_task.delay(payload.file_ids, current_user.id)
     return JSONResponse(content={"status": "Processing started."})
 
@@ -33,6 +33,7 @@ async def correct_invoice(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
+    """Apply manual corrections to a processed invoice."""
     try:
         updated = await apply_invoice_corrections(db, invoice_id, payload.model_dump(exclude_unset=True))
         if not updated:
@@ -46,6 +47,7 @@ async def correct_invoice(
 
 @router.get("/processed-invoices", response_model=List[InvoiceResponse])
 async def get_invoices(current_user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    """Retrieve all processed invoices and their line items for the user."""
     result = await db.execute(
         select(InvoiceData)
         .join(UploadedFile)
