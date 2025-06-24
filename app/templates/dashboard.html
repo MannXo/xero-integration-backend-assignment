@@ -64,7 +64,6 @@
                         <th class="border p-2">Line Total</th>
                         <th class="border p-2">Line VAT</th>
                         <th class="border p-2">Category</th>
-                        <th class="border p-2">Tax Type</th>
                     </tr>
                 </thead>
                 <tbody></tbody>
@@ -159,7 +158,6 @@
                     line_total: row.cells[3].querySelector('input').value ? parseFloat(row.cells[3].querySelector('input').value) : null,
                     line_vat: row.cells[4].querySelector('input').value ? parseFloat(row.cells[4].querySelector('input').value) : null,
                     category: row.cells[5].querySelector('input').value || null,
-                    tax_type: row.cells[6].querySelector('input').value || null
                 }))
             };
 

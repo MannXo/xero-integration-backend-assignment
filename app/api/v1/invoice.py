@@ -72,7 +72,6 @@ async def get_invoices(current_user: User = Depends(get_current_user), db: Async
                     "line_total": item.line_total,
                     "line_vat": item.line_vat,
                     "category": item.category,
-                    "tax_type": item.tax_type
                 } for item in inv.items
             ]
         } for inv in invoices
