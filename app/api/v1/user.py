@@ -11,7 +11,6 @@ router = APIRouter()
 
 @router.get("/usage")
 async def get_user_usage(
-    db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
     if not current_user:
@@ -27,7 +26,6 @@ async def get_user_usage(
 
 @router.get("/me", response_model=UserProfileResponse)
 async def get_current_user_info(
-    db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
     if not current_user:
