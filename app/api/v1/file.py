@@ -1,7 +1,7 @@
 import datetime
 from io import BytesIO
 from typing import List
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from fastapi.responses import StreamingResponse
@@ -14,6 +14,7 @@ from app.config import settings
 from app.core.dependencies import get_current_user
 from app.core.session import get_db
 from app.models.db_models import UploadedFile, User
+from app.models.schemas import FileListItem, UploadFilesResponse
 from app.services.minio_client import (delete_file_from_minio,
                                        get_file_from_minio,
                                        upload_file_to_minio)
@@ -27,7 +28,7 @@ ALLOWED_TYPES = {
 }
 
 
-@router.post("/upload")
+@router.post("/upload", response_model=UploadFilesResponse)
 async def upload_files(
     files: List[UploadFile] = File(...),
     db: AsyncSession = Depends(get_db),
@@ -81,7 +82,7 @@ async def upload_files(
     }
 
 
-@router.get("/list_files")
+@router.get("/list_files", response_model=List[FileListItem])
 async def list_files(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
@@ -107,7 +108,7 @@ async def list_files(
 
 @router.get("/{file_id}/download")
 async def download_file(
-    file_id: int,
+    file_id: UUID,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
@@ -135,7 +136,7 @@ async def download_file(
 
 @router.delete("/delete/{file_id}")
 async def delete_file(
-    file_id: int,
+    file_id: UUID,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):

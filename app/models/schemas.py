@@ -47,6 +47,27 @@ class RegisterResponse(BaseModel):
     msg: str
     user_id: UUID
 
+class UploadedFileInfo(BaseModel):
+    file_id: UUID
+    filename: str
+
+
+class UploadFilesResponse(BaseModel):
+    message: str
+    files: List[UploadedFileInfo]
+
+
+class FileListItem(BaseModel):
+    id: UUID
+    filename: str
+    object_key: str
+    status: str
+    upload_time: datetime
+
+    class Config:
+        orm_mode = True
+
+
 class UsageResponse(BaseModel):
     email: str
     subscription_plan: str
