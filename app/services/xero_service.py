@@ -23,16 +23,16 @@ async def get_access_token(code: str):
             "client_id": settings.xero_client_id,
             "client_secret": settings.xero_client_secret,
             "code": code,
-            "redirect_uri": settings.xero_redirect_uri
-        }
+            "redirect_uri": settings.xero_redirect_uri,
+        },
     )
     response.raise_for_status()
     return response.json()
 
+
 async def get_connections(access_token: str):
     response = requests.get(
-        "https://api.xero.com/connections",
-        headers={"Authorization": f"Bearer {access_token}"}
+        "https://api.xero.com/connections", headers={"Authorization": f"Bearer {access_token}"}
     )
     response.raise_for_status()
     return response.json()
@@ -46,18 +46,19 @@ def get_encoded_secret(xero_client_id, xero_client_secret):
 
     return encoded_credentials
 
+
 async def refresh_token(refresh_token: str):
     async with httpx.AsyncClient() as client:
         encoded_secret = get_encoded_secret(settings.xero_client_id, settings.xero_client_secret)
-        payload = f'grant_type=refresh_token&client_id={settings.xero_client_id}&refresh_token={refresh_token}'
+        payload = (
+            f"grant_type=refresh_token&client_id={settings.xero_client_id}&refresh_token={refresh_token}"
+        )
         headers = {
-            'Authorization': f'Basic {encoded_secret}',
-            'Content-Type': 'application/x-www-form-urlencoded'
-            }
+            "Authorization": f"Basic {encoded_secret}",
+            "Content-Type": "application/x-www-form-urlencoded",
+        }
         response = await client.post(
-            url="https://identity.xero.com/connect/token",
-            data=payload,
-            headers=headers
+            url="https://identity.xero.com/connect/token", data=payload, headers=headers
         )
         response.raise_for_status()
         logger.info(f"Refresh token response status: {response.status_code}")
@@ -78,9 +79,7 @@ def token_required():
                 raise HTTPException(500, detail=error_msg)
 
             result = await db.execute(
-                select(Token)
-                .where(Token.user_id == current_user.id)
-                .order_by(Token.obtained_at.desc())
+                select(Token).where(Token.user_id == current_user.id).order_by(Token.obtained_at.desc())
             )
             token_obj = result.scalars().first()
 
@@ -105,7 +104,9 @@ def token_required():
             kwargs["access_token"] = access_token
 
             return await func(*args, **kwargs)
+
         return wrapper
+
     return decorator
 
 
@@ -121,9 +122,7 @@ def to_xero_invoice_from_db(invoice: InvoiceData) -> Dict:
             {
                 "Type": "ACCREC",
                 "InvoiceNumber": invoice.invoice_number,
-                "Contact": {
-                    "Name": invoice.vendor_name or "Unknown Vendor"
-                },
+                "Contact": {"Name": invoice.vendor_name or "Unknown Vendor"},
                 "LineItems": [],
                 "Date": format_date(invoice.date or ""),
                 "DueDate": format_date(invoice.due_date or ""),
@@ -134,7 +133,6 @@ def to_xero_invoice_from_db(invoice: InvoiceData) -> Dict:
                 "SubTotal": float(invoice.total_amount or 0) - float(invoice.vat_amount or 0),
                 "TotalTax": float(invoice.vat_amount or 0),
                 "Total": float(invoice.total_amount or 0),
-
             }
         ]
     }
@@ -150,6 +148,8 @@ def to_xero_invoice_from_db(invoice: InvoiceData) -> Dict:
         xero_invoice["Invoices"][0]["LineItems"].append(xero_item)
 
     return xero_invoice
+
+
 @token_required()
 async def create_invoice(invoice_data, xero_tenant_id, access_token, db, current_user):
     xero_invoice = to_xero_invoice_from_db(invoice_data)
@@ -159,7 +159,7 @@ async def create_invoice(invoice_data, xero_tenant_id, access_token, db, current
         "Authorization": f"Bearer {access_token}",
         "Xero-tenant-id": xero_tenant_id,
         "Accept": "application/json",
-        "Content-Type": "application/json"
+        "Content-Type": "application/json",
     }
 
     response = requests.post(url, headers=headers, json=xero_invoice)

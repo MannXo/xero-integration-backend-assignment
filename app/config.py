@@ -2,6 +2,7 @@ from pathlib import Path
 
 from pydantic_settings import BaseSettings
 
+
 class Settings(BaseSettings):
     xero_client_id: str
     xero_client_secret: str
@@ -30,6 +31,10 @@ class Settings(BaseSettings):
             f"postgresql+asyncpg://{self.db_user}:{self.db_password}@"
             f"{self.db_host}:{self.db_port}/{self.db_name}"
         )
+        # return (
+        #     f"postgresql+asyncpg://{self.db_user}:{self.db_password}@"
+        #     f"localhost:5435/{self.db_name}"
+        # )
 
     class Config:
         env_file = ".env"
@@ -38,5 +43,6 @@ class Settings(BaseSettings):
     @staticmethod
     def get_prompt(name: str) -> str:
         return (Path("resources") / f"{name}.txt").read_text()
+
 
 settings = Settings()

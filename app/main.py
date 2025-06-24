@@ -21,13 +21,16 @@ app.add_middleware(SessionMiddleware, secret_key="your-secret-key")
 
 app.include_router(api_router, prefix="/api/v1")
 
+
 @app.get("/", response_class=HTMLResponse)
 async def read_root(request: Request):
     return templates.TemplateResponse("index.html", {"request": request})
 
+
 @app.get("/dashboard")
 async def read_dashboard(request: Request):
     return templates.TemplateResponse("dashboard.html", {"request": request})
+
 
 @app.get("/openapi.json", include_in_schema=False)
 def custom_openapi():
@@ -40,11 +43,7 @@ def custom_openapi():
         routes=app.routes,
     )
     openapi_schema["components"]["securitySchemes"] = {
-        "BearerAuth": {
-            "type": "http",
-            "scheme": "bearer",
-            "bearerFormat": "JWT"
-        }
+        "BearerAuth": {"type": "http", "scheme": "bearer", "bearerFormat": "JWT"}
     }
     # Apply globally
     for path in openapi_schema["paths"].values():
@@ -52,5 +51,6 @@ def custom_openapi():
             method["security"] = [{"BearerAuth": []}]
     app.openapi_schema = openapi_schema
     return app.openapi_schema
+
 
 app.openapi = custom_openapi

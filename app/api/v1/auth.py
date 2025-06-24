@@ -23,9 +23,9 @@ async def login(form_data: OAuth2PasswordRequestForm = Depends(), db: AsyncSessi
     if not user:
         raise HTTPException(status_code=401, detail="Invalid credentials")
     token = generate_token(user)
-    
+
     return LoginResponse(
-    access_token=token["access_token"],
-    expires_at=token["expires_at"],
-    token_type=token["token_type"],
-) 
+        access_token=token["access_token"],
+        expires_at=token["expires_at"],
+        token_type=token["token_type"],
+    )

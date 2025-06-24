@@ -5,6 +5,7 @@ from pydantic import BaseModel
 
 # === REQUEST MODELS ===
 
+
 class FileProcessRequest(BaseModel):
     file_ids: List[str]
 
@@ -43,9 +44,11 @@ class LoginResponse(BaseModel):
     token_type: str
     expires_at: datetime
 
+
 class RegisterResponse(BaseModel):
     msg: str
     user_id: UUID
+
 
 class UploadedFileInfo(BaseModel):
     file_id: UUID
@@ -98,6 +101,7 @@ class InvoiceResponse(BaseModel):
     class Config:
         orm_mode = True
 
+
 class UsageResponse(BaseModel):
     email: str
     subscription_plan: str
@@ -120,8 +124,10 @@ class UserProfileResponse(BaseModel):
     class Config:
         orm_mode = True
 
+
 class XeroAuthResponse(BaseModel):
     auth_url: str
+
 
 class TenantResponse(BaseModel):
     tenant_id: str

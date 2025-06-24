@@ -15,17 +15,11 @@ from app.core.dependencies import get_current_user
 from app.core.session import get_db
 from app.models.db_models import UploadedFile, User
 from app.models.schemas import FileListItem, UploadFilesResponse
-from app.services.minio_client import (delete_file_from_minio,
-                                       get_file_from_minio,
-                                       upload_file_to_minio)
+from app.services.minio_client import delete_file_from_minio, get_file_from_minio, upload_file_to_minio
 
 router = APIRouter(tags=["File"])
 MAX_MB = float(settings.max_file_size_mb)
-ALLOWED_TYPES = {
-    "application/pdf": ".pdf",
-    "image/jpeg": ".jpg",
-    "image/png": ".png"
-}
+ALLOWED_TYPES = {"application/pdf": ".pdf", "image/jpeg": ".jpg", "image/png": ".png"}
 
 
 @router.post("/upload", response_model=UploadFilesResponse)
@@ -37,22 +31,19 @@ async def upload_files(
     """Upload one or more invoice files (PDF, JPG, PNG) to Storage."""
     if not files:
         raise HTTPException(status_code=400, detail="No files uploaded")
-    
+
     uploaded_files = []
     for uploaded_file in files:
         if uploaded_file.content_type not in ALLOWED_TYPES:
-            raise HTTPException(
-                status_code=400, 
-                detail=f"Unsupported file type for {uploaded_file.filename}"
-            )
+            raise HTTPException(status_code=400, detail=f"Unsupported file type for {uploaded_file.filename}")
 
         content = await uploaded_file.read()
         if len(content) > MAX_MB * 1024 * 1024:
             raise HTTPException(
                 status_code=400,
-                detail=f"File {uploaded_file.filename} too large. Max allowed size is {MAX_MB} MB"
+                detail=f"File {uploaded_file.filename} too large. Max allowed size is {MAX_MB} MB",
             )
-        
+
         # Rewind file for MinIO
         uploaded_file.file.seek(0)
         generated_uuid = uuid4()
@@ -68,19 +59,13 @@ async def upload_files(
             status="Pending",
         )
         db.add(uploaded)
-        uploaded_files.append({
-            "file_id": uploaded.id,
-            "filename": uploaded_file.filename
-        })
+        uploaded_files.append({"file_id": uploaded.id, "filename": uploaded_file.filename})
 
     await db.commit()
 
     logger.info(f"User {current_user.id} uploaded {len(files)} files")
 
-    return {
-        "message": f"{len(files)} files uploaded successfully", 
-        "files": uploaded_files
-    }
+    return {"message": f"{len(files)} files uploaded successfully", "files": uploaded_files}
 
 
 @router.get("/list_files", response_model=List[FileListItem])
@@ -118,7 +103,9 @@ async def download_file(
     try:
         file = await db.get(UploadedFile, file_id)
         if not file or file.user_id != current_user.id:
-            logger.warning(f"Download failed: file {file_id} not found or unauthorized for user {current_user.id}")
+            logger.warning(
+                f"Download failed: file {file_id} not found or unauthorized for user {current_user.id}"
+            )
             raise HTTPException(status_code=HTTP_404_NOT_FOUND, detail="File not found")
 
         content = await get_file_from_minio(file.minio_object_name)
@@ -130,7 +117,7 @@ async def download_file(
         return StreamingResponse(
             BytesIO(content),
             media_type="application/octet-stream",
-            headers={"Content-Disposition": f'attachment; filename="{file.filename}"'}
+            headers={"Content-Disposition": f'attachment; filename="{file.filename}"'},
         )
     except Exception as e:
         logger.error(f"Error downloading file {file_id} for user {current_user.id}: {e}")
@@ -147,7 +134,9 @@ async def delete_file(
     try:
         file = await db.get(UploadedFile, file_id)
         if not file or file.user_id != current_user.id:
-            logger.warning(f"Delete failed: file {file_id} not found or unauthorized for user {current_user.id}")
+            logger.warning(
+                f"Delete failed: file {file_id} not found or unauthorized for user {current_user.id}"
+            )
             raise HTTPException(status_code=HTTP_404_NOT_FOUND, detail="File not found")
 
         await delete_file_from_minio(file.minio_object_name)

@@ -9,5 +9,6 @@ exclude = '''
   | templates/
   | infra/
   | venv/
+  | ^\.venv/
 )/
 '''

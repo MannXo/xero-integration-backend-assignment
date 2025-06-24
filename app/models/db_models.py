@@ -1,36 +1,34 @@
 import datetime
 import uuid as uuid_lib
 
-from sqlalchemy import (JSON, UUID, Boolean, Column, DateTime, Float,
-                        ForeignKey, Integer, String, Text)
+from sqlalchemy import JSON, UUID, Boolean, Column, DateTime, Float, ForeignKey, Integer, String, Text
 from sqlalchemy.orm import relationship
 
 from app.core.session import Base
 
 
 class User(Base):
-    __tablename__ = 'users'
+    __tablename__ = "users"
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid_lib.uuid4)
     email = Column(String(255), unique=True, nullable=False)
     hashed_password = Column(String(255), nullable=False)
     created_at = Column(DateTime(timezone=True), default=datetime.datetime.now(datetime.timezone.utc))
 
-    subscription_plan = Column(String(50), default='Free')
+    subscription_plan = Column(String(50), default="Free")
     monthly_usage = Column(Integer, default=0, nullable=False)
     usage_limit = Column(Integer, default=100, nullable=False)
     usage_reset_at = Column(DateTime(timezone=True), default=datetime.datetime.now(datetime.timezone.utc))
 
-
-    tokens = relationship('Token', back_populates='user', cascade='all, delete')
-    uploads = relationship('UploadedFile', back_populates='user', cascade='all, delete')
+    tokens = relationship("Token", back_populates="user", cascade="all, delete")
+    uploads = relationship("UploadedFile", back_populates="user", cascade="all, delete")
 
 
 class Token(Base):
-    __tablename__ = 'tokens'
+    __tablename__ = "tokens"
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid_lib.uuid4)
-    user_id = Column(UUID(as_uuid=True), ForeignKey('users.id'), nullable=False)
+    user_id = Column(UUID(as_uuid=True), ForeignKey("users.id"), nullable=False)
     access_token = Column(String, nullable=False)
     refresh_token = Column(String, nullable=False)
     expires_at = Column(DateTime(timezone=True), nullable=False)
@@ -38,44 +36,42 @@ class Token(Base):
     revoked = Column(Boolean, default=False)
     last_used_at = Column(DateTime(timezone=True))
 
-    user = relationship('User', back_populates='tokens')
-    tenants = relationship('Tenant', back_populates='token', cascade="all, delete-orphan")
+    user = relationship("User", back_populates="tokens")
+    tenants = relationship("Tenant", back_populates="token", cascade="all, delete-orphan")
 
 
 class Tenant(Base):
-    __tablename__ = 'tenants'
+    __tablename__ = "tenants"
 
     tenant_id = Column(UUID(as_uuid=True), primary_key=True)
-    token_id = Column(UUID(as_uuid=True), ForeignKey('tokens.id', ondelete='CASCADE'), nullable=False)
+    token_id = Column(UUID(as_uuid=True), ForeignKey("tokens.id", ondelete="CASCADE"), nullable=False)
     tenant_type = Column(String(50), nullable=False)
     tenant_name = Column(String(255), nullable=False)
 
-    token = relationship('Token', back_populates='tenants')
+    token = relationship("Token", back_populates="tenants")
 
 
 class UploadedFile(Base):
-    __tablename__ = 'uploaded_files'
+    __tablename__ = "uploaded_files"
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid_lib.uuid4)
-    user_id = Column(UUID(as_uuid=True), ForeignKey('users.id'), nullable=False)
+    user_id = Column(UUID(as_uuid=True), ForeignKey("users.id"), nullable=False)
     filename = Column(String, nullable=False)
     upload_time = Column(DateTime(timezone=True), default=datetime.datetime.now(datetime.timezone.utc))
-    status = Column(String, default='Pending')
+    status = Column(String, default="Pending")
     xero_invoice_id = Column(String, nullable=True)
     minio_object_name = Column(String, nullable=False)
     error = Column(Text, nullable=True)
 
-    user = relationship('User', back_populates='uploads')
-    invoices = relationship(
-        'InvoiceData', back_populates='uploaded_file', cascade='all, delete'
-    )
+    user = relationship("User", back_populates="uploads")
+    invoices = relationship("InvoiceData", back_populates="uploaded_file", cascade="all, delete")
 
 
 class InvoiceData(Base):
-    __tablename__ = 'invoice_data'
+    __tablename__ = "invoice_data"
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid_lib.uuid4)
-    uploaded_file_id = Column(UUID(as_uuid=True), ForeignKey('uploaded_files.id'), nullable=False)
+    uploaded_file_id = Column(UUID(as_uuid=True), ForeignKey("uploaded_files.id"), nullable=False)
 
     invoice_number = Column(String, nullable=True)
     date = Column(DateTime(timezone=True), nullable=True)
@@ -90,15 +86,15 @@ class InvoiceData(Base):
 
     modified_at = Column(DateTime(timezone=True), nullable=True)
 
-    uploaded_file = relationship('UploadedFile', back_populates='invoices')
-    items = relationship('InvoiceLineItem', back_populates='invoice', cascade='all, delete')
+    uploaded_file = relationship("UploadedFile", back_populates="invoices")
+    items = relationship("InvoiceLineItem", back_populates="invoice", cascade="all, delete")
 
 
 class InvoiceLineItem(Base):
-    __tablename__ = 'invoice_line_items'
+    __tablename__ = "invoice_line_items"
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid_lib.uuid4)
-    invoice_id = Column(UUID(as_uuid=True), ForeignKey('invoice_data.id'), nullable=False)
+    invoice_id = Column(UUID(as_uuid=True), ForeignKey("invoice_data.id"), nullable=False)
 
     description = Column(String, nullable=True)
     quantity = Column(Float, nullable=True)
@@ -109,27 +105,32 @@ class InvoiceLineItem(Base):
 
     modified_at = Column(DateTime(timezone=True), nullable=True)
 
-    invoice = relationship('InvoiceData', back_populates='items')
+    invoice = relationship("InvoiceData", back_populates="items")
+
 
 class InvoiceDataAudit(Base):
-    __tablename__ = 'invoice_data_audit'
+    __tablename__ = "invoice_data_audit"
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid_lib.uuid4)
-    invoice_data_id = Column(UUID(as_uuid=True), ForeignKey('invoice_data.id'), nullable=False)
+    invoice_data_id = Column(UUID(as_uuid=True), ForeignKey("invoice_data.id"), nullable=False)
 
-    modified_at = Column(DateTime(timezone=True), default=datetime.datetime.now(datetime.timezone.utc), nullable=False)
+    modified_at = Column(
+        DateTime(timezone=True), default=datetime.datetime.now(datetime.timezone.utc), nullable=False
+    )
     field_name = Column(String, nullable=False)
     old_value = Column(Text, nullable=True)
     new_value = Column(Text, nullable=True)
 
 
 class InvoiceLineItemAudit(Base):
-    __tablename__ = 'invoice_line_item_audit'
+    __tablename__ = "invoice_line_item_audit"
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid_lib.uuid4)
-    line_item_id = Column(UUID(as_uuid=True), ForeignKey('invoice_line_items.id'), nullable=False)
+    line_item_id = Column(UUID(as_uuid=True), ForeignKey("invoice_line_items.id"), nullable=False)
 
-    modified_at = Column(DateTime(timezone=True), default=datetime.datetime.now(datetime.timezone.utc), nullable=False)
+    modified_at = Column(
+        DateTime(timezone=True), default=datetime.datetime.now(datetime.timezone.utc), nullable=False
+    )
     field_name = Column(String, nullable=False)
     old_value = Column(Text, nullable=True)
     new_value = Column(Text, nullable=True)

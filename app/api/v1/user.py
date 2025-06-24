@@ -25,6 +25,7 @@ async def get_user_usage(
         usage_reset_at=current_user.usage_reset_at,
     )
 
+
 @router.get("/me", response_model=UserProfileResponse)
 async def get_current_user_info(
     current_user: User = Depends(get_current_user),
@@ -39,5 +40,5 @@ async def get_current_user_info(
         monthly_usage=current_user.monthly_usage,
         usage_limit=current_user.usage_limit,
         usage_reset_at=current_user.usage_reset_at,
-        created_at=current_user.created_at
+        created_at=current_user.created_at,
     )

@@ -12,20 +12,8 @@ api_router = APIRouter()
 api_router.include_router(auth_router, prefix="/auth")
 api_router.include_router(xero_router, prefix="/xero")
 # Protected routes
-api_router.include_router(
-    file_router,
-    prefix="/files",
-    dependencies=[Depends(get_current_user)]
-)
+api_router.include_router(file_router, prefix="/files", dependencies=[Depends(get_current_user)])
 
-api_router.include_router(
-    process_router,
-    prefix="/invoice",
-    dependencies=[Depends(get_current_user)]
-)
+api_router.include_router(process_router, prefix="/invoice", dependencies=[Depends(get_current_user)])
 
-api_router.include_router(
-    user_router,
-    prefix="/user",
-    dependencies=[Depends(get_current_user)]
-)
+api_router.include_router(user_router, prefix="/user", dependencies=[Depends(get_current_user)])

@@ -28,19 +28,20 @@ def encode_image(img_path_or_obj) -> str:
     img.save(buffered, format="PNG")
     return base64.b64encode(buffered.getvalue()).decode("utf-8")
 
+
 def safe_float(value, default=0.0, field_name=""):
-                        if value is None or value == "":
-                            logger.debug(f"Empty or None {field_name} with value:  {value}")
-                            return default
-                        try:
-                            # Strip currency symbols, commas, and whitespace
-                            if isinstance(value, str):
-                                cleaned = re.sub(r'[^\d.]', '', value)  # Keep digits and decimal point
-                                return float(cleaned)
-                            return float(value)
-                        except (ValueError, TypeError) as e:
-                            logger.warning(f"Invalid {field_name} with value: {value} and error: ({str(e)})")
-                            return default
+    if value is None or value == "":
+        logger.debug(f"Empty or None {field_name} with value:  {value}")
+        return default
+    try:
+        # Strip currency symbols, commas, and whitespace
+        if isinstance(value, str):
+            cleaned = re.sub(r"[^\d.]", "", value)  # Keep digits and decimal point
+            return float(cleaned)
+        return float(value)
+    except (ValueError, TypeError) as e:
+        logger.warning(f"Invalid {field_name} with value: {value} and error: ({str(e)})")
+        return default
 
 
 def convert_pdf_to_image(file_bytes: bytes) -> Image.Image:
@@ -51,62 +52,46 @@ def convert_pdf_to_image(file_bytes: bytes) -> Image.Image:
 
 
 def extract_invoice_data(encoded_images: List[str]):
-        client = OpenAI(
-            base_url="https://api.studio.nebius.ai/v1/", api_key=settings.nebius_api_key
-        )
+    client = OpenAI(base_url="https://api.studio.nebius.ai/v1/", api_key=settings.nebius_api_key)
 
-        content = [{"type": "text", "text": settings.get_prompt("extractor")}] + [
+    content = [{"type": "text", "text": settings.get_prompt("extractor")}] + [
+        {
+            "type": "image_url",
+            "image_url": {"url": f"data:image/jpeg;base64,{img}"},
+        }
+        for img in encoded_images
+    ]
+
+    response = client.chat.completions.create(
+        model="Qwen/Qwen2-VL-72B-Instruct",
+        temperature=0,
+        messages=[
             {
-                "type": "image_url",
-                "image_url": {"url": f"data:image/jpeg;base64,{img}"},
-            }
-            for img in encoded_images
-        ]
-
-        response = client.chat.completions.create(
-            model="Qwen/Qwen2-VL-72B-Instruct",
-            temperature=0,
-            messages=[
-                {
-                    "role": "system",
-                    "content": """You are an invoice and receipt extraction assistant.""",
-                },
-                {"role": "user", "content": content},
-            ],
-        )
-        try:
-            raw_content = json.loads(response.json())["choices"][0]["message"][
-                "content"
-            ]
-            cleaned_content = (
-                raw_content.strip("```json\n")
-                .strip("```")
-                .replace("\n", "")
-                .replace("  ", "")
-            )
-            return json.loads(cleaned_content)
-        except (KeyError, json.JSONDecodeError) as e:
-            raise ValueError("Invalid API response format") from e
+                "role": "system",
+                "content": """You are an invoice and receipt extraction assistant.""",
+            },
+            {"role": "user", "content": content},
+        ],
+    )
+    try:
+        raw_content = json.loads(response.json())["choices"][0]["message"]["content"]
+        cleaned_content = raw_content.strip("```json\n").strip("```").replace("\n", "").replace("  ", "")
+        return json.loads(cleaned_content)
+    except (KeyError, json.JSONDecodeError) as e:
+        raise ValueError("Invalid API response format") from e
 
 
 def load_coa(csv_path: str = settings.base_coa_path) -> str:
     """Reads the COA CSV file and formats it into a structured text prompt."""
     coa = pd.read_csv(csv_path)
-    return "\n".join(
-        [
-            f"{row['Code']} - {row['Name']}: {row['Description']}"
-            for _, row in coa.iterrows()
-        ]
-    )
+    return "\n".join([f"{row['Code']} - {row['Name']}: {row['Description']}" for _, row in coa.iterrows()])
 
 
 def generate_coa_prompt(invoice_data: dict, coa_prompt: str) -> str:
     """Generates a structured prompt for QWEN based on invoice data and COA."""
     total_category = invoice_data.get("raw_total_category", "Unknown")
     line_items = invoice_data.get("items", [])
-    line_categories_text = "\n".join(
-        [f"- {item['raw_line_category']}" for item in line_items]
-    )
+    line_categories_text = "\n".join([f"- {item['raw_line_category']}" for item in line_items])
 
     return settings.get_prompt("categorizer").format(
         coa_prompt=coa_prompt,
@@ -117,9 +102,7 @@ def generate_coa_prompt(invoice_data: dict, coa_prompt: str) -> str:
 
 def get_categorization(prompt: str) -> dict:
     """Sends the prompt to QWEN and returns parsed categorization."""
-    client = OpenAI(
-        base_url="https://api.studio.nebius.com/v1/", api_key=settings.nebius_api_key
-    )
+    client = OpenAI(base_url="https://api.studio.nebius.com/v1/", api_key=settings.nebius_api_key)
 
     response = client.chat.completions.create(
         model="Qwen/Qwen2.5-72B-Instruct",
@@ -132,17 +115,13 @@ def get_categorization(prompt: str) -> dict:
             {"role": "user", "content": prompt},
         ],
     )
-    return clean_and_parse_response(
-        json.loads(response.json())["choices"][0]["message"]["content"]
-    )
+    return clean_and_parse_response(json.loads(response.json())["choices"][0]["message"]["content"])
 
 
 def clean_and_parse_response(response_text: str) -> dict:
     """Cleans and parses QWEN response by removing markdown and parsing JSON."""
     try:
-        cleaned_text = re.sub(
-            r"^```json\n|\n```$", "", response_text.strip()
-        )  # Remove wrapping backticks
+        cleaned_text = re.sub(r"^```json\n|\n```$", "", response_text.strip())  # Remove wrapping backticks
         return json.loads(cleaned_text)
     except json.JSONDecodeError:
         return {"total_category": "Unknown", "line_categories": []}
@@ -152,9 +131,7 @@ def merge_categorization(invoice_data: dict, categorization: dict) -> dict:
     """Merges categorized data into the original invoice structure."""
     invoice_data["total_category"] = categorization.get("total_category", "Unknown")
 
-    line_categories = [
-        item["category"] for item in categorization.get("line_categories", [])
-    ]
+    line_categories = [item["category"] for item in categorization.get("line_categories", [])]
 
     for i, item in enumerate(invoice_data.get("items", [])):
         if i < len(line_categories):
@@ -165,36 +142,37 @@ def merge_categorization(invoice_data: dict, categorization: dict) -> dict:
 
 
 def preprocess_input_file(file_bytes: bytes, file_name: str) -> List[str]:
-        """
-        Preprocesses an input file (image or PDF) and returns a list of encoded images.
+    """
+    Preprocesses an input file (image or PDF) and returns a list of encoded images.
 
-        Args:
-            file_bytes (bytes): The raw file data.
-            file_name (str): The name of the file (used for extension detection).
+    Args:
+        file_bytes (bytes): The raw file data.
+        file_name (str): The name of the file (used for extension detection).
 
-        Returns:
-            List[str]: A list of encoded images.
+    Returns:
+        List[str]: A list of encoded images.
 
-        Raises:
-            ValueError: If the file format is unsupported.
-        """
-        file_ext = Path(file_name).suffix.lower()
+    Raises:
+        ValueError: If the file format is unsupported.
+    """
+    file_ext = Path(file_name).suffix.lower()
 
-        if file_ext in {".jpg", ".jpeg", ".png"}:
-            try:
-                img = Image.open(BytesIO(file_bytes))
-                return [encode_image(img)]
-            except Exception as e:
-                raise ValueError(f"Error processing image file: {e}")
+    if file_ext in {".jpg", ".jpeg", ".png"}:
+        try:
+            img = Image.open(BytesIO(file_bytes))
+            return [encode_image(img)]
+        except Exception as e:
+            raise ValueError(f"Error processing image file: {e}")
 
-        if file_ext == ".pdf":
-            try:
-                images = convert_pdf_to_image(file_bytes)
-                return [encode_image(img) for img in images]
-            except Exception as e:
-                raise ValueError(f"Error processing PDF file: {e}")
+    if file_ext == ".pdf":
+        try:
+            images = convert_pdf_to_image(file_bytes)
+            return [encode_image(img) for img in images]
+        except Exception as e:
+            raise ValueError(f"Error processing PDF file: {e}")
 
-        raise ValueError("Unsupported file format.")
+    raise ValueError("Unsupported file format.")
+
 
 def categorize_invoice(invoice_data: dict, coa_csv_path: str = settings.base_coa_path) -> dict:
     """Takes extracted invoice data, gets COA categories, and updates the invoice dict."""
@@ -212,8 +190,8 @@ async def process_selected_files(file: UploadedFile, db: AsyncSession, user: Use
         extracted_data = extract_invoice_data(encoded_imgs)
 
         result = categorize_invoice(extracted_data)
-        
-        raw_json_bytes = json.dumps(result).encode('utf-8')
+
+        raw_json_bytes = json.dumps(result).encode("utf-8")
         minio_key = f"raw-output/{file.id}.json"
         upload_file_to_minio(raw_json_bytes, minio_key, content_type="application/json")
 
@@ -234,7 +212,7 @@ async def process_selected_files(file: UploadedFile, db: AsyncSession, user: Use
 
         invoice_db = InvoiceData(
             uploaded_file_id=file.id,
-            invoice_number=result.get("invoice_number", file.filename.split('.')[0]),
+            invoice_number=result.get("invoice_number", file.filename.split(".")[0]),
             date=date,
             due_date=due_date,
             total_amount=safe_float(value=result.get("total_amount"), field_name="total_amount"),
@@ -265,4 +243,3 @@ async def process_selected_files(file: UploadedFile, db: AsyncSession, user: Use
         file.status = "Failed"
         await db.commit()
         logger.error(f"Error processing file {file.id}: {e}")
-

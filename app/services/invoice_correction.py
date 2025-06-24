@@ -6,24 +6,19 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.future import select
 from sqlalchemy.orm import selectinload
 
-from app.models.db_models import (InvoiceData, InvoiceDataAudit,
-                                  InvoiceLineItemAudit)
+from app.models.db_models import InvoiceData, InvoiceDataAudit, InvoiceLineItemAudit
 
 
-async def apply_invoice_corrections(
-    db: AsyncSession,
-    invoice_id: str,
-    corrections: Dict[str, Any]
-):
+async def apply_invoice_corrections(db: AsyncSession, invoice_id: str, corrections: Dict[str, Any]):
     """
     Applies corrections to InvoiceData and InvoiceLineItems, logs audits.
     `corrections` is a dict parsed from InvoiceCorrectionRequest.
     """
-    result = await db.execute(select(InvoiceData)
-    .where(InvoiceData.id == invoice_id)
-    .options(selectinload(InvoiceData.items)))
+    result = await db.execute(
+        select(InvoiceData).where(InvoiceData.id == invoice_id).options(selectinload(InvoiceData.items))
+    )
     invoice: InvoiceData = result.scalars().first()
-    
+
     if not invoice:
         raise ValueError("Invoice not found")
 
@@ -40,11 +35,7 @@ async def apply_invoice_corrections(
     line_item_audits = []
 
     excluded_fields = {"id", "created_at", "modified_at"}
-    invoice_fields = [
-        col.name for col in InvoiceData.__table__.columns
-        if col.name not in excluded_fields
-    ]
-
+    invoice_fields = [col.name for col in InvoiceData.__table__.columns if col.name not in excluded_fields]
 
     for field in invoice_fields:
         if field in corrections:
@@ -68,10 +59,7 @@ async def apply_invoice_corrections(
     items_corrections = corrections.get("items")
     if items_corrections:
         items_db = {str(item.id): item for item in invoice.items}
-        line_item_fields = [
-            "description", "quantity", "unit_price", "line_total",
-            "line_vat", "category"
-        ]
+        line_item_fields = ["description", "quantity", "unit_price", "line_total", "line_vat", "category"]
 
         for item_corr in items_corrections:
             item_id = item_corr.get("id")
