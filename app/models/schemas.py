@@ -1,11 +1,13 @@
 from datetime import datetime
 from typing import List, Optional
-
+from uuid import UUID
 from pydantic import BaseModel
 
+# === REQUEST MODELS ===
 
 class FileProcessRequest(BaseModel):
     file_ids: List[str]
+
 
 class InvoiceLineItemCorrection(BaseModel):
     id: str
@@ -15,7 +17,7 @@ class InvoiceLineItemCorrection(BaseModel):
     line_total: Optional[float]
     line_vat: Optional[float]
     category: Optional[str]
-    tax_type: Optional[str]
+
 
 class InvoiceCorrectionRequest(BaseModel):
     invoice_number: Optional[str]
@@ -28,8 +30,22 @@ class InvoiceCorrectionRequest(BaseModel):
     vat_percentage: Optional[float]
     vat_amount: Optional[float]
     total_category: Optional[str]
-
     items: Optional[List[InvoiceLineItemCorrection]]
+
+
+class SyncRequest(BaseModel):
+    tenant_id: str
+
+
+# === RESPONSE MODELS ===
+class LoginResponse(BaseModel):
+    access_token: str
+    token_type: str
+    expires_at: datetime
+
+class RegisterResponse(BaseModel):
+    msg: str
+    user_id: UUID
 
 class UsageResponse(BaseModel):
     email: str
@@ -37,6 +53,10 @@ class UsageResponse(BaseModel):
     monthly_usage: int
     usage_limit: int
     usage_reset_at: Optional[datetime]
+
+    class Config:
+        orm_mode = True
+
 
 class UserProfileResponse(BaseModel):
     email: str
@@ -46,9 +66,13 @@ class UserProfileResponse(BaseModel):
     usage_reset_at: Optional[datetime]
     created_at: datetime
 
+    class Config:
+        orm_mode = True
+
+
 class TenantResponse(BaseModel):
     tenant_id: str
     tenant_name: str
 
-class SyncRequest(BaseModel):
-    tenant_id: str
+    class Config:
+        orm_mode = True

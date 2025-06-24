@@ -1,4 +1,4 @@
-from datetime import timedelta
+import datetime
 
 from fastapi import HTTPException, status
 from jose import JWTError, jwt
@@ -41,7 +41,14 @@ def decode_token(token: str):
     except JWTError:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token")
 
-def generate_tokens(user: User):
+def generate_token(user: User):
     data = {"sub": str(user.id), "email": user.email}
-    access_token = create_access_token(data, expires_delta=timedelta(minutes=settings.access_token_expire_minutes))
-    return {"access_token": access_token, "token_type": "bearer"}
+    expires_delta = datetime.timedelta(minutes=settings.access_token_expire_minutes)
+    expires_at = datetime.datetime.now(datetime.timezone.utc) + expires_delta
+
+    access_token = create_access_token(data, expires_delta=expires_delta)
+    return {
+        "access_token": access_token,
+        "token_type": "bearer",
+        "expires_at": expires_at.isoformat(),
+    }
