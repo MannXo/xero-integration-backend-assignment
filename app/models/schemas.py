@@ -68,6 +68,36 @@ class FileListItem(BaseModel):
         orm_mode = True
 
 
+class InvoiceLineItemResponse(BaseModel):
+    id: UUID
+    description: Optional[str]
+    quantity: Optional[float]
+    unit_price: Optional[float]
+    line_total: Optional[float]
+    line_vat: Optional[float]
+    category: Optional[str]
+
+    class Config:
+        orm_mode = True
+
+
+class InvoiceResponse(BaseModel):
+    id: UUID
+    invoice_number: Optional[str]
+    date: Optional[datetime]
+    due_date: Optional[datetime]
+    total_amount: Optional[float]
+    currency: Optional[str]
+    vendor_name: Optional[str]
+    customer_name: Optional[str]
+    vat_percentage: Optional[float]
+    vat_amount: Optional[float]
+    total_category: Optional[str]
+    items: List[InvoiceLineItemResponse]
+
+    class Config:
+        orm_mode = True
+
 class UsageResponse(BaseModel):
     email: str
     subscription_plan: str
