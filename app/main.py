@@ -8,6 +8,7 @@ from starlette.middleware.sessions import SessionMiddleware
 import app.models.db_models as db_models
 from app.api.v1 import api_router
 from app.core.logging import setup_logging
+from app.core.middleware import LoggingMiddleware
 
 setup_logging()
 
@@ -18,6 +19,7 @@ app.mount("/static", StaticFiles(directory="app/static"), name="static")
 templates = Jinja2Templates(directory="app/templates")
 
 app.add_middleware(SessionMiddleware, secret_key="your-secret-key")
+app.add_middleware(LoggingMiddleware)
 
 app.include_router(api_router, prefix="/api/v1")
 
