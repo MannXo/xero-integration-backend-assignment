@@ -24,6 +24,8 @@ class Settings(BaseSettings):
     minio_endpoint: str
     celery_broker_url: str
     celery_result_backend: str
+    flower_user: str
+    flower_password: str
 
     @property
     def database_url(self):
