@@ -1,7 +1,9 @@
 import datetime
+import enum
 import uuid as uuid_lib
 
-from sqlalchemy import JSON, UUID, Boolean, Column, DateTime, Float, ForeignKey, Integer, String, Text
+from sqlalchemy import (UUID, Boolean, Column, DateTime, Enum, Float,
+                        ForeignKey, Integer, String, Text)
 from sqlalchemy.orm import relationship
 
 from app.core.session import Base
@@ -51,6 +53,14 @@ class Tenant(Base):
     token = relationship("Token", back_populates="tenants")
 
 
+class InvoiceStatus(enum.Enum):
+    IN_PROGRESS = "In Progress"
+    READY = "Ready"
+    REVIEW = "Review"
+    PUBLISHED = "Published"
+    FAILED = "Failed"
+
+
 class UploadedFile(Base):
     __tablename__ = "uploaded_files"
 
@@ -58,7 +68,11 @@ class UploadedFile(Base):
     user_id = Column(UUID(as_uuid=True), ForeignKey("users.id"), nullable=False)
     filename = Column(String, nullable=False)
     upload_time = Column(DateTime(timezone=True), default=datetime.datetime.now(datetime.timezone.utc))
-    status = Column(String, default="Pending")
+    status = Column(
+        Enum(InvoiceStatus),
+        nullable=False,
+        default=InvoiceStatus.IN_PROGRESS,
+    )
     xero_invoice_id = Column(String, nullable=True)
     minio_object_name = Column(String, nullable=False)
     error = Column(Text, nullable=True)
