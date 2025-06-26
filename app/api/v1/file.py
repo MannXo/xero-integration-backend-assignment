@@ -15,7 +15,10 @@ from app.core.dependencies import get_current_user
 from app.core.session import get_db
 from app.models.db_models import InvoiceStatus, UploadedFile, User
 from app.models.schemas import FileListItem, UploadFilesResponse
-from app.services.minio_client import delete_file_from_minio, get_file_from_minio, upload_file_to_minio
+from app.services.minio_client import (delete_file_from_minio,
+                                       get_file_from_minio,
+                                       upload_file_to_minio)
+from app.tasks.invoice_tasks import process_invoices_task
 
 router = APIRouter(tags=["File"])
 MAX_MB = float(settings.max_file_size_mb)
@@ -62,6 +65,9 @@ async def upload_files(
         uploaded_files.append({"file_id": uploaded.id, "filename": uploaded_file.filename})
 
     await db.commit()
+
+    file_ids = [f["file_id"] for f in uploaded_files]
+    process_invoices_task.delay(file_ids, current_user.id)
 
     logger.info(f"User {current_user.id} uploaded {len(files)} files")
 
