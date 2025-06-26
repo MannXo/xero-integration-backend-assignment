@@ -10,18 +10,11 @@ from sqlalchemy.orm import selectinload
 from app.core.dependencies import get_current_user
 from app.core.session import get_db
 from app.models.db_models import InvoiceData, UploadedFile, User
-from app.models.schemas import FileProcessRequest, InvoiceCorrectionRequest, InvoiceResponse
+from app.models.schemas import InvoiceCorrectionRequest, InvoiceResponse
 from app.services.invoice_correction import apply_invoice_corrections
-from app.tasks.invoice_tasks import process_invoices_task
+
 
 router = APIRouter(tags=["Invoice"])
-
-
-@router.post("/process")
-async def process_invoices(payload: FileProcessRequest, current_user: User = Depends(get_current_user)):
-    """Start background processing for uploaded invoice files."""
-    process_invoices_task.delay(payload.file_ids, current_user.id)
-    return JSONResponse(content={"status": "Processing started."})
 
 
 @router.patch("/{invoice_id}/corrections")

@@ -6,10 +6,6 @@ from pydantic import BaseModel
 # === REQUEST MODELS ===
 
 
-class FileProcessRequest(BaseModel):
-    file_ids: List[str]
-
-
 class InvoiceLineItemCorrection(BaseModel):
     id: str
     description: Optional[str]
