@@ -14,7 +14,7 @@ from PIL import Image
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
-from app.models.db_models import InvoiceData, InvoiceLineItem, UploadedFile, User
+from app.models.db_models import InvoiceData, InvoiceLineItem, InvoiceStatus, UploadedFile, User
 from app.services.minio_client import get_file_from_minio, upload_file_to_minio
 
 
@@ -236,10 +236,17 @@ async def process_selected_files(file: UploadedFile, db: AsyncSession, user: Use
             invoice_db.items.append(line_item)
 
         db.add(invoice_db)
-        file.status = "Processed"
+        total_amount_valid = invoice_db.total_amount is not None
+        total_category_valid = bool(invoice_db.total_category and invoice_db.total_category.strip())
+
+        if total_amount_valid and total_category_valid:
+            file.status = InvoiceStatus.READY
+        else:
+            file.status = InvoiceStatus.REVIEW
+
         user.monthly_usage += 1
         await db.commit()
     except Exception as e:
-        file.status = "Failed"
+        file.status = InvoiceStatus.FAILED
         await db.commit()
         logger.error(f"Error processing file {file.id}: {e}")

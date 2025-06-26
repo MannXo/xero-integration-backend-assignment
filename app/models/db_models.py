@@ -2,8 +2,7 @@ import datetime
 import enum
 import uuid as uuid_lib
 
-from sqlalchemy import (UUID, Boolean, Column, DateTime, Enum, Float,
-                        ForeignKey, Integer, String, Text)
+from sqlalchemy import UUID, Boolean, Column, DateTime, Enum, Float, ForeignKey, Integer, String, Text
 from sqlalchemy.orm import relationship
 
 from app.core.session import Base

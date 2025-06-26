@@ -13,7 +13,7 @@ from starlette.requests import Request
 from app.config import settings
 from app.core.dependencies import get_current_user
 from app.core.session import get_db
-from app.models.db_models import InvoiceData, Tenant, Token, UploadedFile, User
+from app.models.db_models import InvoiceData, InvoiceStatus, Tenant, Token, UploadedFile, User
 from app.models.schemas import SyncRequest, TenantResponse, XeroAuthResponse
 from app.services.xero_service import create_invoice, get_access_token, get_connections
 
@@ -145,7 +145,7 @@ async def sync_invoices(
                 file_stmt = select(UploadedFile).where(UploadedFile.id == file_id)
                 file_result = await db.execute(file_stmt)
                 file_obj = file_result.scalars().first()
-                file_obj.status = "Published"
+                file_obj.status = InvoiceStatus.PUBLISHED
                 await db.commit()
                 logger.info(f"Successfully synced {filename}")
                 success += 1

@@ -13,7 +13,7 @@ from starlette.status import HTTP_404_NOT_FOUND
 from app.config import settings
 from app.core.dependencies import get_current_user
 from app.core.session import get_db
-from app.models.db_models import UploadedFile, User
+from app.models.db_models import InvoiceStatus, UploadedFile, User
 from app.models.schemas import FileListItem, UploadFilesResponse
 from app.services.minio_client import delete_file_from_minio, get_file_from_minio, upload_file_to_minio
 
@@ -56,7 +56,7 @@ async def upload_files(
             filename=uploaded_file.filename,
             minio_object_name=object_key,
             upload_time=datetime.datetime.now(datetime.timezone.utc),
-            status="Pending",
+            status=InvoiceStatus.IN_PROGRESS,
         )
         db.add(uploaded)
         uploaded_files.append({"file_id": uploaded.id, "filename": uploaded_file.filename})
