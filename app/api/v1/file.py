@@ -15,9 +15,7 @@ from app.core.dependencies import get_current_user
 from app.core.session import get_db
 from app.models.db_models import InvoiceStatus, UploadedFile, User
 from app.models.schemas import FileListItem, UploadFilesResponse
-from app.services.minio_client import (delete_file_from_minio,
-                                       get_file_from_minio,
-                                       upload_file_to_minio)
+from app.services.minio_client import delete_file_from_minio, get_file_from_minio, upload_file_to_minio
 from app.tasks.invoice_tasks import process_invoices_task
 
 router = APIRouter(tags=["File"])

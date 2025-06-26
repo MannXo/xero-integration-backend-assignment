@@ -9,7 +9,6 @@ from loguru import logger
 from app.core.session import AsyncSessionLocal as async_session
 from app.models.db_models import UploadedFile, User
 from app.services.invoice_processor import process_selected_files
-from app.services.minio_client import get_file_from_minio
 from app.services.usage import enforce_user_usage_limit
 
 

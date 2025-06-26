@@ -35,7 +35,14 @@
         <hr>
 
         <h3>Uploaded Files</h3>
-        <button onclick="fetchFiles()">Refresh</button>
+
+        <div>
+            <button onclick="setTab('inbox')">Inbox</button>
+            <button onclick="setTab('processing')">Processing</button>
+            <button onclick="setTab('published')">Published</button>
+            <button onclick="setTab('failed')">Failed</button>
+        </div>
+
         <table border="1">
             <thead>
                 <tr><th>Filename</th><th>Status</th><th>Error</th></tr>
@@ -43,11 +50,10 @@
             <tbody id="file-table"></tbody>
         </table>
 
+
         <hr>
         <a href="/dashboard" class="bg-green-500 text-white px-4 py-2 rounded inline-block mb-4">Correct Invoices</a>
         
-        <h3>Process Files</h3>
-        <button onclick="processFiles()">Process Pending</button>
 
         <hr>
 
@@ -150,66 +156,6 @@ document.getElementById("xero-auth-btn").onclick = async () => {
         alert("Authorization with Xero failed.");
     }
 };
-        async function fetchFiles() {
-            const res = await fetch(`${apiBase}/files/list_files`, {
-                headers: { Authorization: `Bearer ${localStorage.getItem("token")}` }
-            });
-            const files = await res.json();
-            const table = document.getElementById("file-table");
-            table.innerHTML = "";
-
-            for (let file of files) {
-                table.innerHTML += `<tr>
-                    <td>${file.filename}</td>
-                    <td>${file.status}</td>
-                    <td>${file.error || ""}</td>
-                </tr>`;
-            }
-        }
-
-async function processFiles() {
-    const token = localStorage.getItem("token");
-    if (!token) {
-        alert("Please log in first.");
-        return;
-    }
-
-    // Fetch pending files
-    const resFiles = await fetch(`${apiBase}/files/list_files`, {
-        headers: { Authorization: `Bearer ${token}` }
-    });
-    if (!resFiles.ok) {
-        alert("Failed to fetch files.");
-        return;
-    }
-    const files = await resFiles.json();
-    const pendingFileIds = files
-        .filter(file => file.status === "Pending")
-        .map(file => file.id);
-
-    if (pendingFileIds.length === 0) {
-        alert("No pending files to process.");
-        return;
-    }
-
-    // Send POST request with file_ids
-    const res = await fetch(`${apiBase}/invoice/process`, {
-        method: "POST",
-        headers: {
-            Authorization: `Bearer ${token}`,
-            "Content-Type": "application/json"
-        },
-        body: JSON.stringify({ file_ids: pendingFileIds })
-    });
-
-    if (res.ok) {
-        alert("Processing started.");
-        fetchFiles();
-    } else {
-        const error = await res.json();
-        alert(`Processing failed: ${error.detail || "Unknown error"}`);
-    }
-}
 
     async function fetchTenants() {
         try {
@@ -263,6 +209,43 @@ async function processFiles() {
     }
 
         if (localStorage.getItem("token")) loadMain();
+    let currentTab = "inbox";
+
+    function setTab(tab) {
+        currentTab = tab;
+        fetchFiles();
+    }
+
+    async function fetchFiles() {
+        const res = await fetch(`${apiBase}/files/list_files`, {
+            headers: { Authorization: `Bearer ${localStorage.getItem("token")}` }
+        });
+
+        const files = await res.json();
+        const table = document.getElementById("file-table");
+        table.innerHTML = "";
+
+        // Filter based on current tab
+        let filtered = [];
+        if (currentTab === "inbox") {
+            filtered = files.filter(f => f.status === "Ready" || f.status === "Review");
+        } else if (currentTab === "processing") {
+            filtered = files.filter(f => f.status === "In Progress");
+        } else if (currentTab === "published") {
+            filtered = files.filter(f => f.status === "Published");
+        } else if (currentTab === "failed") {
+            filtered = files.filter(f => f.status === "Failed");
+        }
+
+        for (let file of filtered) {
+            table.innerHTML += `<tr>
+                <td>${file.filename}</td>
+                <td>${file.status}</td>
+                <td>${file.error || ""}</td>
+            </tr>`;
+        }
+    }
+
     </script>
 </body>
 </html>
