@@ -1,3 +1,4 @@
+import mimetypes
 import boto3
 from botocore.client import Config
 from loguru import logger
@@ -47,3 +48,8 @@ async def delete_file_from_minio(object_key: str):
     except S3Error as error:
         logger.error(f"MinIO delete_file failed: {error}")
         raise
+
+
+def guess_mime_type(filename: str) -> str:
+    mime_type, _ = mimetypes.guess_type(filename)
+    return mime_type or "application/octet-stream"

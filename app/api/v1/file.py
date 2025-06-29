@@ -15,7 +15,12 @@ from app.core.dependencies import get_current_user
 from app.core.session import get_db
 from app.models.db_models import InvoiceStatus, UploadedFile, User
 from app.models.schemas import FileListItem, UploadFilesResponse
-from app.services.minio_client import delete_file_from_minio, get_file_from_minio, upload_file_to_minio
+from app.services.minio_client import (
+    delete_file_from_minio,
+    get_file_from_minio,
+    guess_mime_type,
+    upload_file_to_minio,
+)
 from app.tasks.invoice_tasks import process_invoices_task
 
 router = APIRouter(tags=["File"])
@@ -153,3 +158,25 @@ async def delete_file(
     except Exception as e:
         logger.error(f"Error deleting file {file_id} for user {current_user.id}: {e}")
         raise HTTPException(status_code=500, detail="Internal server error")
+
+
+@router.get("/{file_id}/preview")
+async def preview_file(
+    file_id: UUID,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    file = await db.get(UploadedFile, file_id)
+    if not file or file.user_id != current_user.id:
+        raise HTTPException(status_code=404, detail="File not found")
+
+    content = await get_file_from_minio(file.minio_object_name)
+    if content is None:
+        raise HTTPException(status_code=404, detail="File missing in storage")
+
+    mime_type = guess_mime_type(file.filename)
+
+    return StreamingResponse(
+        BytesIO(content),
+        media_type=mime_type,
+    )
