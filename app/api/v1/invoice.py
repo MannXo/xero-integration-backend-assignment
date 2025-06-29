@@ -9,10 +9,9 @@ from sqlalchemy.orm import selectinload
 
 from app.core.dependencies import get_current_user
 from app.core.session import get_db
-from app.models.db_models import InvoiceData, UploadedFile, User
+from app.models.db_models import InvoiceData, InvoiceStatus, UploadedFile, User
 from app.models.schemas import InvoiceCorrectionRequest, InvoiceResponse
 from app.services.invoice_correction import apply_invoice_corrections
-
 
 router = APIRouter(tags=["Invoice"])
 
@@ -37,14 +36,21 @@ async def correct_invoice(
         raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Internal Server Error")
 
 
-@router.get("/processed-invoices", response_model=List[InvoiceResponse])
+@router.get("/review-invoices", response_model=List[InvoiceResponse])
 async def get_invoices(current_user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
-    """Retrieve all processed invoices and their line items for the user."""
-    result = await db.execute(
+    """Retrieve all invoices with status ready and review and their line items for the user."""
+    stmt = (
         select(InvoiceData)
-        .join(UploadedFile)
-        .where(UploadedFile.user_id == current_user.id, UploadedFile.status == "Processed")
-        .options(selectinload(InvoiceData.items))
+        .join(UploadedFile, InvoiceData.uploaded_file_id == UploadedFile.id)
+        .where(
+            UploadedFile.status.in_([InvoiceStatus.READY, InvoiceStatus.REVIEW]),
+            UploadedFile.user_id == current_user.id,
+        )
+        .options(selectinload(InvoiceData.items), selectinload(InvoiceData.uploaded_file))
     )
-    invoices = result.scalars().all()
+    result = await db.execute(stmt)
+    invoices = result.scalars().unique().all()
+
+    if not invoices:
+        raise HTTPException(status_code=404, detail="No invoices ready for correction found")
     return invoices
