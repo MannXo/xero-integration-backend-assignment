@@ -17,6 +17,7 @@ from app.models.db_models import InvoiceStatus, UploadedFile, User
 from app.models.schemas import FileListItem, UploadFilesResponse
 from app.services.minio_client import (
     delete_file_from_minio,
+    generate_presigned_url,
     get_file_from_minio,
     guess_mime_type,
     upload_file_to_minio,
@@ -126,7 +127,7 @@ async def download_file(
         return StreamingResponse(
             BytesIO(content),
             media_type="application/octet-stream",
-            headers={"Content-Disposition": f'attachment; filename="{file.filename}"'},
+            headers={"Content-Disposition": f'inline; filename="{file.filename}"'},
         )
     except Exception as e:
         logger.error(f"Error downloading file {file_id} for user {current_user.id}: {e}")
@@ -180,3 +181,36 @@ async def preview_file(
         BytesIO(content),
         media_type=mime_type,
     )
+
+
+@router.get("/{file_id}/metadata")
+async def get_file_metadata(
+    file_id: UUID,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    file = await db.get(UploadedFile, file_id)
+    if not file or file.user_id != current_user.id:
+        raise HTTPException(status_code=404, detail="File not found or unauthorized")
+
+    mime_type = guess_mime_type(file.filename)
+    if not mime_type:
+        mime_type = "application/octet-stream"
+
+    return {
+        "filename": file.filename,
+        "mime_type": mime_type,
+    }
+
+
+@router.get("/{file_id}/presigned-url")
+async def get_presigned_url(
+    file_id: UUID,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    file = await db.get(UploadedFile, file_id)
+    if not file or file.user_id != current_user.id:
+        raise HTTPException(status_code=404, detail="File not found or unauthorized")
+    presigned_url = await generate_presigned_url(file.minio_object_name)
+    return {"url": presigned_url}
