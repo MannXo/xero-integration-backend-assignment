@@ -26,7 +26,7 @@ def upload_file_to_minio(file_data: bytes, key: str, content_type: str):
         raise
 
 
-def generate_presigned_url(key: str, expires_in: int = 3600):
+async def generate_presigned_url(key: str, expires_in: int = 3600):
     return minio_client.generate_presigned_url(
         "get_object", Params={"Bucket": settings.minio_bucket_name, "Key": key}, ExpiresIn=expires_in
     )
