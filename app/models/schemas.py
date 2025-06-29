@@ -82,6 +82,7 @@ class InvoiceLineItemResponse(BaseModel):
 
 class InvoiceResponse(BaseModel):
     id: UUID
+    uploaded_file_id: UUID
     invoice_number: Optional[str]
     date: Optional[datetime]
     due_date: Optional[datetime]
