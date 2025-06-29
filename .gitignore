@@ -58,3 +58,4 @@ logs/*
 debug.py
 infra/nginx/.htpasswd
 infra/nginx/ssl
+.appservicesinvoice_processor.py.swp
