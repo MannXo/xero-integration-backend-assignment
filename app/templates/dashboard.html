@@ -1,206 +1,311 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Correct Invoices</title>
-    <script src="https://cdn.tailwindcss.com"></script>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Correct Invoices</title>
+  <script src="https://cdn.tailwindcss.com"></script>
 </head>
-<body class="bg-gray-100">
-    <div class="container mx-auto p-4">
-        <h1 class="text-2xl font-bold mb-4">Correct Invoices</h1>
-        <a href="/" class="bg-blue-500 text-white px-4 py-2 rounded inline-block mb-4">Back to Dashboard</a>
-        <div id="invoiceForm" class="bg-white p-4 rounded shadow">
-            <h2 class="text-xl font-semibold mb-2">Invoice Details</h2>
-            <div class="grid grid-cols-2 gap-4 mb-4">
-                <div>
-                    <label class="block text-sm font-medium">Invoice Number</label>
-                    <input type="text" id="invoice_number" class="w-full border p-2 rounded">
-                </div>
-                <div>
-                    <label class="block text-sm font-medium">Date</label>
-                    <input type="date" id="date" class="w-full border p-2 rounded">
-                </div>
-                <div>
-                    <label class="block text-sm font-medium">Due Date</label>
-                    <input type="date" id="due_date" class="w-full border p-2 rounded">
-                </div>
-                <div>
-                    <label class="block text-sm font-medium">Total Amount</label>
-                    <input type="number" step="0.01" id="total_amount" class="w-full border p-2 rounded">
-                </div>
-                <div>
-                    <label class="block text-sm font-medium">Currency</label>
-                    <input type="text" id="currency" class="w-full border p-2 rounded">
-                </div>
-                <div>
-                    <label class="block text-sm font-medium">Vendor Name</label>
-                    <input type="text" id="vendor_name" class="w-full border p-2 rounded">
-                </div>
-                <div>
-                    <label class="block text-sm font-medium">Customer Name</label>
-                    <input type="text" id="customer_name" class="w-full border p-2 rounded">
-                </div>
-                <div>
-                    <label class="block text-sm font-medium">VAT Percentage</label>
-                    <input type="number" step="0.01" id="vat_percentage" class="w-full border p-2 rounded">
-                </div>
-                <div>
-                    <label class="block text-sm font-medium">VAT Amount</label>
-                    <input type="number" step="0.01" id="vat_amount" class="w-full border p-2 rounded">
-                </div>
-                <div>
-                    <label class="block text-sm font-medium">Total Category</label>
-                    <input type="text" id="total_category" class="w-full border p-2 rounded">
-                </div>
-            </div>
-            <h2 class="text-xl font-semibold mb-2">Line Items</h2>
-            <table id="lineItemsTable" class="w-full border mb-4">
-                <thead>
-                    <tr class="bg-gray-200">
-                        <th class="border p-2">Description</th>
-                        <th class="border p-2">Quantity</th>
-                        <th class="border p-2">Unit Price</th>
-                        <th class="border p-2">Line Total</th>
-                        <th class="border p-2">Line VAT</th>
-                        <th class="border p-2">Category</th>
-                    </tr>
-                </thead>
-                <tbody></tbody>
-            </table>
-            <div class="flex justify-between">
-                <button id="prevInvoice" class="bg-gray-500 text-white px-4 py-2 rounded" disabled>Previous</button>
-                <button id="saveInvoice" class="bg-blue-500 text-white px-4 py-2 rounded">Save</button>
-                <button id="nextInvoice" class="bg-gray-500 text-white px-4 py-2 rounded" disabled>Next</button>
-            </div>
+<body class="bg-gray-100 h-screen flex flex-col">
+  <div class="container mx-auto p-4 flex-grow flex flex-col">
+    <h1 class="text-2xl font-bold mb-4">Correct Invoices</h1>
+    <a href="/" class="bg-blue-500 text-white px-4 py-2 rounded inline-block mb-4 w-max">Back to Dashboard</a>
+
+    <div class="flex flex-grow gap-6">
+      <!-- Left: Preview pane -->
+      <div class="flex-1 bg-white rounded shadow p-2 overflow-auto" style="min-width: 300px; max-width: 600px;">
+        <h2 class="text-xl font-semibold mb-2">Invoice Preview</h2>
+        <div id="previewContainer" class="h-full border rounded overflow-auto" style="height: 80vh;">
+          <iframe
+            id="pdfPreview"
+            src=""
+            type="application/pdf"
+            class="w-full h-full"
+            style="border:none"
+          ></iframe>
+          <img id="imagePreview" src="" alt="Invoice Image Preview" class="hidden max-w-full max-h-full" />
+          <p id="previewError" class="text-red-600 hidden">Preview not available</p>
         </div>
+      </div>
+
+      <!-- Right: Invoice correction form -->
+      <div class="flex-1 bg-white p-4 rounded shadow overflow-auto" style="min-width: 350px;">
+        <h2 class="text-xl font-semibold mb-2">Invoice Details</h2>
+        <div id="invoiceForm" class="">
+          <div class="grid grid-cols-2 gap-4 mb-4">
+            <div>
+              <label class="block text-sm font-medium">Invoice Number</label>
+              <input type="text" id="invoice_number" class="w-full border p-2 rounded" />
+            </div>
+            <div>
+              <label class="block text-sm font-medium">Date</label>
+              <input type="date" id="date" class="w-full border p-2 rounded" />
+            </div>
+            <div>
+              <label class="block text-sm font-medium">Due Date</label>
+              <input type="date" id="due_date" class="w-full border p-2 rounded" />
+            </div>
+            <div>
+              <label class="block text-sm font-medium">Total Amount</label>
+              <input type="number" step="0.01" id="total_amount" class="w-full border p-2 rounded" />
+            </div>
+            <div>
+              <label class="block text-sm font-medium">Currency</label>
+              <input type="text" id="currency" class="w-full border p-2 rounded" />
+            </div>
+            <div>
+              <label class="block text-sm font-medium">Vendor Name</label>
+              <input type="text" id="vendor_name" class="w-full border p-2 rounded" />
+            </div>
+            <div>
+              <label class="block text-sm font-medium">Customer Name</label>
+              <input type="text" id="customer_name" class="w-full border p-2 rounded" />
+            </div>
+            <div>
+              <label class="block text-sm font-medium">VAT Percentage</label>
+              <input type="number" step="0.01" id="vat_percentage" class="w-full border p-2 rounded" />
+            </div>
+            <div>
+              <label class="block text-sm font-medium">VAT Amount</label>
+              <input type="number" step="0.01" id="vat_amount" class="w-full border p-2 rounded" />
+            </div>
+            <div>
+              <label class="block text-sm font-medium">Total Category</label>
+              <input type="text" id="total_category" class="w-full border p-2 rounded" />
+            </div>
+          </div>
+
+          <h2 class="text-xl font-semibold mb-2">Line Items</h2>
+          <table id="lineItemsTable" class="w-full border mb-4">
+            <thead>
+              <tr class="bg-gray-200">
+                <th class="border p-2">Description</th>
+                <th class="border p-2">Quantity</th>
+                <th class="border p-2">Unit Price</th>
+                <th class="border p-2">Line Total</th>
+                <th class="border p-2">Line VAT</th>
+                <th class="border p-2">Category</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+
+          <div class="flex justify-between space-x-2">
+            <button id="prevInvoice" class="bg-gray-500 text-white px-4 py-2 rounded" disabled>Previous</button>
+            <button id="saveInvoice" class="bg-blue-500 text-white px-4 py-2 rounded flex-grow">Save</button>
+            <button id="publishInvoice" class="bg-green-600 text-white px-4 py-2 rounded flex-grow">Publish</button>
+            <button id="nextInvoice" class="bg-gray-500 text-white px-4 py-2 rounded" disabled>Next</button>
+          </div>
+        </div>
+      </div>
     </div>
-    <script>
-        let invoices = [];
-        let currentIndex = 0;
+  </div>
 
-        async function fetchInvoices() {
-            try {
-                const response = await fetch('/api/v1/invoice/processed-invoices', {
-                    headers: { 'Authorization': `Bearer ${localStorage.getItem('token')}` }
-                });
-                if (!response.ok) throw new Error('Failed to fetch invoices');
-                invoices = await response.json();
-                if (invoices.length > 0) {
-                    currentIndex = 0;
-                    displayInvoice();
-                    updateNavigation();
-                } else {
-                    document.getElementById('invoiceForm').innerHTML = '<p>No processed invoices found.</p>';
-                }
-            } catch (error) {
-                console.error('Error fetching invoices:', error);
-                alert('Failed to load invoices.');
-            }
-        }
+  <script>
+    let invoices = [];
+    let currentIndex = 0;
+    let currentPreviewUrl = null; // Track current preview URL for cleanup
 
-        function displayInvoice() {
-            const invoice = invoices[currentIndex];
-            if (!invoice) return;
+    function isPdf(mimeType) {
+      return mimeType === "application/pdf";
+    }
+    function isImage(mimeType) {
+      return mimeType.startsWith("image/");
+    }
 
-            document.getElementById('invoice_number').value = invoice.invoice_number || '';
-            document.getElementById('date').value = invoice.date ? invoice.date.split('T')[0] : '';
-            document.getElementById('due_date').value = invoice.due_date ? invoice.due_date.split('T')[0] : '';
-            document.getElementById('total_amount').value = invoice.total_amount || '';
-            document.getElementById('currency').value = invoice.currency || '';
-            document.getElementById('vendor_name').value = invoice.vendor_name || '';
-            document.getElementById('customer_name').value = invoice.customer_name || '';
-            document.getElementById('vat_percentage').value = invoice.vat_percentage || '';
-            document.getElementById('vat_amount').value = invoice.vat_amount || '';
-            document.getElementById('total_category').value = invoice.total_category || '';
+    function cleanupPreviewUrl() {
+      if (currentPreviewUrl) {
+        URL.revokeObjectURL(currentPreviewUrl);
+        console.log("Revoked preview URL:", currentPreviewUrl);
+        currentPreviewUrl = null;
+      }
+    }
 
-            const tbody = document.getElementById('lineItemsTable').querySelector('tbody');
-            tbody.innerHTML = '';
-            (invoice.items || []).forEach(item => {
-                const row = document.createElement('tr');
-                row.dataset.id = item.id;
-                row.innerHTML = `
-                    <td class="border p-2"><input type="text" class="w-full border p-1" value="${item.description || ''}"></td>
-                    <td class="border p-2"><input type="number" step="0.01" class="w-full border p-1" value="${item.quantity || ''}"></td>
-                    <td class="border p-2"><input type="number" step="0.01" class="w-full border p-1" value="${item.unit_price || ''}"></td>
-                    <td class="border p-2"><input type="number" step="0.01" class="w-full border p-1" value="${item.line_total || ''}"></td>
-                    <td class="border p-2"><input type="number" step="0.01" class="w-full border p-1" value="${item.line_vat || ''}"></td>
-                    <td class="border p-2"><input type="text" class="w-full border p-1" value="${item.category || ''}"></td>
-                    <td class="border p-2"><input type="text" class="w-full border p-1" value="${item.tax_type || ''}"></td>
-                `;
-                tbody.appendChild(row);
-            });
-        }
-
-        function updateNavigation() {
-            document.getElementById('prevInvoice').disabled = currentIndex === 0;
-            document.getElementById('nextInvoice').disabled = currentIndex === invoices.length - 1;
-        }
-
-        async function saveInvoice() {
-            const invoice = invoices[currentIndex];
-            const payload = {
-                invoice_number: document.getElementById('invoice_number').value || null,
-                date: document.getElementById('date').value ? `${document.getElementById('date').value}T00:00:00Z` : null,
-                due_date: document.getElementById('due_date').value ? `${document.getElementById('due_date').value}T00:00:00Z` : null,
-                total_amount: document.getElementById('total_amount').value ? parseFloat(document.getElementById('total_amount').value) : null,
-                currency: document.getElementById('currency').value || null,
-                vendor_name: document.getElementById('vendor_name').value || null,
-                customer_name: document.getElementById('customer_name').value || null,
-                vat_percentage: document.getElementById('vat_percentage').value ? parseFloat(document.getElementById('vat_percentage').value) : null,
-                vat_amount: document.getElementById('vat_amount').value ? parseFloat(document.getElementById('vat_amount').value) : null,
-                total_category: document.getElementById('total_category').value || null,
-                items: Array.from(document.getElementById('lineItemsTable').querySelectorAll('tbody tr')).map(row => ({
-                    id: row.dataset.id,
-                    description: row.cells[0].querySelector('input').value || null,
-                    quantity: row.cells[1].querySelector('input').value ? parseFloat(row.cells[1].querySelector('input').value) : null,
-                    unit_price: row.cells[2].querySelector('input').value ? parseFloat(row.cells[2].querySelector('input').value) : null,
-                    line_total: row.cells[3].querySelector('input').value ? parseFloat(row.cells[3].querySelector('input').value) : null,
-                    line_vat: row.cells[4].querySelector('input').value ? parseFloat(row.cells[4].querySelector('input').value) : null,
-                    category: row.cells[5].querySelector('input').value || null,
-                }))
-            };
-
-            try {
-                const response = await fetch(`/api/v1/invoice/${invoice.id}/corrections`, {
-                    method: 'PATCH',
-                    headers: {
-                        'Authorization': `Bearer ${localStorage.getItem('token')}`,
-                        'Content-Type': 'application/json'
-                    },
-                    body: JSON.stringify(payload)
-                });
-                if (!response.ok) {
-                    const error = await response.json();
-                    throw new Error(error.detail || 'Failed to save invoice');
-                }
-                alert('Invoice updated successfully.');
-                await fetchInvoices(); // Refresh invoices
-            } catch (error) {
-                console.error('Error saving invoice:', error);
-                alert(`Failed to save invoice: ${error.message}`);
-            }
-        }
-
-        document.getElementById('prevInvoice').addEventListener('click', () => {
-            if (currentIndex > 0) {
-                currentIndex--;
-                displayInvoice();
-                updateNavigation();
-            }
+    async function fetchInvoices() {
+      try {
+        const response = await fetch('/api/v1/invoice/review-invoices', {
+          headers: { 'Authorization': `Bearer ${localStorage.getItem('token')}` }
         });
+        if (!response.ok) throw new Error('Failed to fetch invoices');
+        invoices = await response.json();
+        if (invoices.length > 0) {
+          currentIndex = 0;
+          displayInvoice();
+          updateNavigation();
+        } else {
+          document.getElementById('invoiceForm').innerHTML = '<p>No processed invoices found.</p>';
+          document.getElementById('previewContainer').innerHTML = '<p>No preview available</p>';
+        }
+      } catch (error) {
+        console.error('Error fetching invoices:', error);
+        alert('Failed to load invoices.');
+      }
+    }
 
-        document.getElementById('nextInvoice').addEventListener('click', () => {
-            if (currentIndex < invoices.length - 1) {
-                currentIndex++;
-                displayInvoice();
-                updateNavigation();
-            }
+    function displayInvoice() {
+      cleanupPreviewUrl(); // Clear previous preview URL
+      const invoice = invoices[currentIndex];
+      if (!invoice) return;
+
+      document.getElementById('invoice_number').value = invoice.invoice_number || '';
+      document.getElementById('date').value = invoice.date ? invoice.date.split('T')[0] : '';
+      document.getElementById('due_date').value = invoice.due_date ? invoice.due_date.split('T')[0] : '';
+      document.getElementById('total_amount').value = invoice.total_amount || '';
+      document.getElementById('currency').value = invoice.currency || '';
+      document.getElementById('vendor_name').value = invoice.vendor_name || '';
+      document.getElementById('customer_name').value = invoice.customer_name || '';
+      document.getElementById('vat_percentage').value = invoice.vat_percentage || '';
+      document.getElementById('vat_amount').value = invoice.vat_amount || '';
+      document.getElementById('total_category').value = invoice.total_category || '';
+
+      const tbody = document.getElementById('lineItemsTable').querySelector('tbody');
+      tbody.innerHTML = '';
+      (invoice.items || []).forEach(item => {
+        const row = document.createElement('tr');
+        row.dataset.id = item.id;
+        row.innerHTML = `
+          <td class="border p-2"><input type="text" class="w-full border p-1" value="${item.description || ''}"></td>
+          <td class="border p-2"><input type="number" step="0.01" class="w-full border p-1" value="${item.quantity || ''}"></td>
+          <td class="border p-2"><input type="number" step="0.01" class="w-full border p-1" value="${item.unit_price || ''}"></td>
+          <td class="border p-2"><input type="number" step="0.01" class="w-full border p-1" value="${item.line_total || ''}"></td>
+          <td class="border p-2"><input type="number" step="0.01" class="w-full border p-1" value="${item.line_vat || ''}"></td>
+          <td class="border p-2"><input type="text" class="w-full border p-1" value="${item.category || ''}"></td>
+        `;
+        tbody.appendChild(row);
+      });
+
+      loadPreview(invoice.uploaded_file_id);
+    }
+
+    function updateNavigation() {
+      document.getElementById('prevInvoice').disabled = currentIndex === 0;
+      document.getElementById('nextInvoice').disabled = currentIndex === invoices.length - 1;
+    }
+
+    async function saveInvoice() {
+      const invoice = invoices[currentIndex];
+      if (!invoice) return;
+
+      const payload = {
+        invoice_number: document.getElementById('invoice_number').value || null,
+        date: document.getElementById('date').value ? `${document.getElementById('date').value}T00:00:00Z` : null,
+        due_date: document.getElementById('due_date').value ? `${document.getElementById('due_date').value}T00:00:00Z` : null,
+        total_amount: document.getElementById('total_amount').value ? parseFloat(document.getElementById('total_amount').value) : null,
+        currency: document.getElementById('currency').value || null,
+        vendor_name: document.getElementById('vendor_name').value || null,
+        customer_name: document.getElementById('customer_name').value || null,
+        vat_percentage: document.getElementById('vat_percentage').value ? parseFloat(document.getElementById('vat_percentage').value) : null,
+        vat_amount: document.getElementById('vat_amount').value ? parseFloat(document.getElementById('vat_amount').value) : null,
+        total_category: document.getElementById('total_category').value || null,
+        items: Array.from(document.getElementById('lineItemsTable').querySelectorAll('tbody tr')).map(row => ({
+          id: row.dataset.id,
+          description: row.cells[0].querySelector('input').value || null,
+          quantity: row.cells[1].querySelector('input').value ? parseFloat(row.cells[1].querySelector('input').value) : null,
+          unit_price: row.cells[2].querySelector('input').value ? parseFloat(row.cells[2].querySelector('input').value) : null,
+          line_total: row.cells[3].querySelector('input').value ? parseFloat(row.cells[3].querySelector('input').value) : null,
+          line_vat: row.cells[4].querySelector('input').value ? parseFloat(row.cells[4].querySelector('input').value) : null,
+          category: row.cells[5].querySelector('input').value || null,
+        }))
+      };
+
+      try {
+        const response = await fetch(`/api/v1/invoice/${invoice.id}/corrections`, {
+          method: 'PATCH',
+          headers: {
+            'Authorization': `Bearer ${localStorage.getItem('token')}`,
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify(payload)
         });
+        if (!response.ok) {
+          const error = await response.json();
+          throw new Error(error.detail || 'Failed to save invoice');
+        }
+        alert('Invoice updated successfully.');
+        await fetchInvoices();
+      } catch (error) {
+        console.error('Error saving invoice:', error);
+        alert(`Failed to save invoice: ${error.message}`);
+      }
+    }
 
-        document.getElementById('saveInvoice').addEventListener('click', saveInvoice);
+    async function publishInvoice() {
+      alert('Publish functionality coming soon!');
+    }
 
-        fetchInvoices();
-    </script>
+    async function loadPreview(fileId) {
+      const pdfPreview = document.getElementById("pdfPreview");
+      const imagePreview = document.getElementById("imagePreview");
+      const previewError = document.getElementById("previewError");
+
+      pdfPreview.classList.add("hidden");
+      imagePreview.classList.add("hidden");
+      previewError.classList.add("hidden");
+      pdfPreview.src = "";
+      imagePreview.src = "";
+
+      cleanupPreviewUrl(); // Clear previous URL
+
+      console.log(`Loading preview for fileId: ${fileId}`);
+
+      try {
+        const metaResp = await fetch(`/api/v1/files/${fileId}/metadata`, {
+          headers: { 'Authorization': `Bearer ${localStorage.getItem('token')}` }
+        });
+        if (!metaResp.ok) throw new Error(`Failed to get metadata: ${metaResp.status}`);
+        const meta = await metaResp.json();
+        console.log("Metadata:", meta);
+
+        const downloadResp = await fetch(`/api/v1/files/${fileId}/download`, {
+          headers: { 'Authorization': `Bearer ${localStorage.getItem('token')}` }
+        });
+        if (!downloadResp.ok) throw new Error(`Failed to download file: ${downloadResp.status}`);
+        const blob = await downloadResp.blob();
+        console.log("Downloaded blob:", { type: blob.type, size: blob.size });
+
+        currentPreviewUrl = URL.createObjectURL(blob);
+        console.log("Created preview URL:", currentPreviewUrl);
+
+        if (isPdf(meta.mime_type)) {
+          pdfPreview.src = `${currentPreviewUrl}#toolbar=0&navpanes=0&scrollbar=0`;
+          pdfPreview.classList.remove("hidden");
+        } else if (isImage(meta.mime_type)) {
+          imagePreview.src = currentPreviewUrl;
+          imagePreview.classList.remove("hidden");
+        } else {
+          previewError.textContent = "Unsupported file type for preview.";
+          previewError.classList.remove("hidden");
+        }
+      } catch (err) {
+        console.error("Error loading preview:", err);
+        previewError.textContent = `Error loading preview: ${err.message}`;
+        previewError.classList.remove("hidden");
+      }
+    }
+
+    document.getElementById('prevInvoice').addEventListener('click', () => {
+      if (currentIndex > 0) {
+        currentIndex--;
+        displayInvoice();
+        updateNavigation();
+      }
+    });
+
+    document.getElementById('nextInvoice').addEventListener('click', () => {
+      if (currentIndex < invoices.length - 1) {
+        currentIndex++;
+        displayInvoice();
+        updateNavigation();
+      }
+    });
+
+    document.getElementById('saveInvoice').addEventListener('click', saveInvoice);
+    document.getElementById('publishInvoice').addEventListener('click', publishInvoice);
+
+    // Cleanup on page unload
+    window.addEventListener('beforeunload', cleanupPreviewUrl);
+
+    fetchInvoices();
+  </script>
 </body>
 </html>
