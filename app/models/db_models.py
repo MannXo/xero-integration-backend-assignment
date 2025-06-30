@@ -8,6 +8,30 @@ from sqlalchemy.orm import relationship
 from app.core.session import Base
 
 
+class InvoiceStatus(enum.Enum):
+    IN_PROGRESS = "In Progress"
+    READY = "Ready"
+    REVIEW = "Review"
+    PUBLISHED = "Published"
+    FAILED = "Failed"
+
+
+class UserRole(enum.Enum):
+    ADMIN = "admin"
+    MEMBER = "member"
+
+
+class Organization(Base):
+    __tablename__ = "organizations"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid_lib.uuid4)
+    name = Column(String(255), nullable=False, unique=True)
+    invoice_limit = Column(Integer, nullable=True)
+    created_at = Column(DateTime(timezone=True), default=datetime.datetime.now(datetime.timezone.utc))
+
+    users = relationship("User", back_populates="organization", cascade="all, delete-orphan")
+
+
 class User(Base):
     __tablename__ = "users"
 
@@ -20,16 +44,30 @@ class User(Base):
     monthly_usage = Column(Integer, default=0, nullable=False)
     usage_limit = Column(Integer, default=100, nullable=False)
     usage_reset_at = Column(DateTime(timezone=True), default=datetime.datetime.now(datetime.timezone.utc))
+    organization_id = Column(UUID(as_uuid=True), ForeignKey("organizations.id"), nullable=True)
+    role = Column(Enum(UserRole), default=UserRole.MEMBER, nullable=False)
 
-    tokens = relationship("Token", back_populates="user", cascade="all, delete")
+    organization = relationship("Organization", back_populates="users")
     uploads = relationship("UploadedFile", back_populates="user", cascade="all, delete")
+
+
+class Client(Base):
+    __tablename__ = "client"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid_lib.uuid4)
+    organization_id = Column(UUID(as_uuid=True), ForeignKey("organizations.id"), nullable=False)
+    name = Column(String(255), nullable=False)
+    xero_tenant_id = Column(String(255), nullable=True)
+    created_at = Column(DateTime(timezone=True), default=datetime.datetime.now(datetime.timezone.utc))
+
+    organization = relationship("Organization", backref="client_companies")
 
 
 class Token(Base):
     __tablename__ = "tokens"
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid_lib.uuid4)
-    user_id = Column(UUID(as_uuid=True), ForeignKey("users.id"), nullable=False)
+    client_id = Column(UUID(as_uuid=True), ForeignKey("client.id"), nullable=False)
     access_token = Column(String, nullable=False)
     refresh_token = Column(String, nullable=False)
     expires_at = Column(DateTime(timezone=True), nullable=False)
@@ -37,7 +75,7 @@ class Token(Base):
     revoked = Column(Boolean, default=False)
     last_used_at = Column(DateTime(timezone=True))
 
-    user = relationship("User", back_populates="tokens")
+    client = relationship("Client", back_populates="tokens")
     tenants = relationship("Tenant", back_populates="token", cascade="all, delete-orphan")
 
 
@@ -52,19 +90,11 @@ class Tenant(Base):
     token = relationship("Token", back_populates="tenants")
 
 
-class InvoiceStatus(enum.Enum):
-    IN_PROGRESS = "In Progress"
-    READY = "Ready"
-    REVIEW = "Review"
-    PUBLISHED = "Published"
-    FAILED = "Failed"
-
-
 class UploadedFile(Base):
     __tablename__ = "uploaded_files"
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid_lib.uuid4)
-    user_id = Column(UUID(as_uuid=True), ForeignKey("users.id"), nullable=False)
+    client_id = Column(UUID(as_uuid=True), ForeignKey("client.id"), nullable=False)
     filename = Column(String, nullable=False)
     upload_time = Column(DateTime(timezone=True), default=datetime.datetime.now(datetime.timezone.utc))
     status = Column(
@@ -76,7 +106,7 @@ class UploadedFile(Base):
     minio_object_name = Column(String, nullable=False)
     error = Column(Text, nullable=True)
 
-    user = relationship("User", back_populates="uploads")
+    client = relationship("Client", back_populates="uploads")
     invoices = relationship("InvoiceData", back_populates="uploaded_file", cascade="all, delete")
 
 
@@ -96,9 +126,10 @@ class InvoiceData(Base):
     vat_percentage = Column(Float, nullable=True)
     vat_amount = Column(Float, nullable=True)
     total_category = Column(String(100), nullable=True)
-
     modified_at = Column(DateTime(timezone=True), nullable=True)
+    client_id = Column(UUID(as_uuid=True), ForeignKey("client.id"), nullable=False)
 
+    client = relationship("Client", back_populates="uploads")
     uploaded_file = relationship("UploadedFile", back_populates="invoices")
     items = relationship("InvoiceLineItem", back_populates="invoice", cascade="all, delete")
 
