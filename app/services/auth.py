@@ -1,4 +1,5 @@
 import datetime
+from uuid import UUID
 
 from fastapi import HTTPException, status
 from jose import JWTError, jwt
@@ -7,7 +8,7 @@ from sqlalchemy.future import select
 
 from app.config import settings
 from app.core.security import create_access_token, hash_password, verify_password
-from app.models.db_models import User
+from app.models.db_models import User, UserRole
 
 
 async def get_user_by_email(session: AsyncSession, email: str):
@@ -22,11 +23,15 @@ async def authenticate_user(session: AsyncSession, email: str, password: str):
     return user
 
 
-async def create_user(session: AsyncSession, email: str, password: str):
+async def create_user(
+    session: AsyncSession, email: str, password: str, organization_id: UUID, role: UserRole = UserRole.MEMBER
+):
     existing = await get_user_by_email(session, email)
     if existing:
         raise HTTPException(status_code=400, detail="Email already registered")
-    user = User(email=email, hashed_password=hash_password(password))
+    user = User(
+        email=email, hashed_password=hash_password(password), organization_id=organization_id, role=role
+    )
     session.add(user)
     await session.commit()
     await session.refresh(user)
