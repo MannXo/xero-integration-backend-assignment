@@ -197,3 +197,11 @@ class UsageEvent(Base):
     timestamp = Column(DateTime(timezone=True), default=datetime.datetime.now(datetime.timezone.utc))
     invoice_id = Column(UUID(as_uuid=True), ForeignKey("invoice_data.id"), nullable=True)
     notes = Column(Text, nullable=True)
+
+
+class MonthlyUsageView(Base):
+    __tablename__ = "monthly_usage_view"
+
+    organization_id = Column(UUID(as_uuid=True), primary_key=True)
+    month = Column(DateTime(timezone=True), primary_key=True)
+    event_count = Column(Integer)
