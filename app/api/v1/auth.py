@@ -9,7 +9,7 @@ from app.services.auth import authenticate_user, create_user, generate_token
 router = APIRouter(tags=["Auth"])
 
 
-@router.post("/register", response_model=RegisterResponse)
+@router.post("/register-user", response_model=RegisterResponse)
 async def register_user(form_data: OAuth2PasswordRequestForm = Depends(), db: AsyncSession = Depends(get_db)):
     """Register a new user with email and password."""
     user = await create_user(db, email=form_data.username, password=form_data.password)
