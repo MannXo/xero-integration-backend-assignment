@@ -20,7 +20,7 @@ depends_on: Union[str, Sequence[str], None] = None
 
 def upgrade() -> None:
     op.execute("""
-        CREATE MATERIALIZED VIEW monthly_usage_view AS
+        CREATE VIEW monthly_usage_view AS
         SELECT
             organization_id,
             DATE_TRUNC('month', timestamp) AS month,
@@ -32,10 +32,6 @@ def upgrade() -> None:
             organization_id, DATE_TRUNC('month', timestamp);
     """)
 
-    op.execute("""
-        CREATE INDEX idx_monthly_usage_view_org_month
-        ON monthly_usage_view (organization_id, month);
-    """)
 
 
 def downgrade() -> None:
