@@ -31,6 +31,7 @@ class Organization(Base):
     created_at = Column(DateTime(timezone=True), default=datetime.datetime.now(datetime.timezone.utc))
 
     users = relationship("User", back_populates="organization", cascade="all, delete-orphan")
+    client = relationship("Client", back_populates="organization")
 
 
 class User(Base):
@@ -47,7 +48,6 @@ class User(Base):
     role = Column(Enum(UserRole), default=UserRole.MEMBER, nullable=False)
 
     organization = relationship("Organization", back_populates="users")
-    uploads = relationship("UploadedFile", back_populates="user", cascade="all, delete")
 
 
 class Client(Base):
@@ -59,7 +59,9 @@ class Client(Base):
     xero_tenant_id = Column(String(255), nullable=True)
     created_at = Column(DateTime(timezone=True), default=datetime.datetime.now(datetime.timezone.utc))
 
-    organization = relationship("Organization", backref="client_companies")
+    organization = relationship("Organization", back_populates="client")
+    token = relationship("Token", back_populates="client", cascade="all, delete-orphan")
+    uploads = relationship("UploadedFile", back_populates="client", cascade="all, delete")
 
 
 class Token(Base):
@@ -74,7 +76,7 @@ class Token(Base):
     revoked = Column(Boolean, default=False)
     last_used_at = Column(DateTime(timezone=True))
 
-    client = relationship("Client", back_populates="tokens")
+    client = relationship("Client", back_populates="token")
     tenants = relationship("Tenant", back_populates="token", cascade="all, delete-orphan")
 
 
@@ -106,7 +108,7 @@ class UploadedFile(Base):
     error = Column(Text, nullable=True)
 
     client = relationship("Client", back_populates="uploads")
-    invoices = relationship("InvoiceData", back_populates="uploaded_file", cascade="all, delete")
+    invoice = relationship("InvoiceData", back_populates="uploaded_file", cascade="all, delete")
 
 
 class InvoiceData(Base):
@@ -128,8 +130,7 @@ class InvoiceData(Base):
     modified_at = Column(DateTime(timezone=True), nullable=True)
     client_id = Column(UUID(as_uuid=True), ForeignKey("client.id"), nullable=False)
 
-    client = relationship("Client", back_populates="uploads")
-    uploaded_file = relationship("UploadedFile", back_populates="invoices")
+    uploaded_file = relationship("UploadedFile", back_populates="invoice")
     items = relationship("InvoiceLineItem", back_populates="invoice", cascade="all, delete")
 
 
