@@ -4,9 +4,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.dependencies import get_admin_user, get_current_user
 from app.core.session import get_db
-from app.models.db_models import Client, Organization, User, UserRole
+from app.models.db_models import Client, Organization, UsageEventType, User, UserRole
 from app.models.schemas import RegisterClientRequest, RegisterOrgRequest, RegisterResponse, LoginResponse
 from app.services.auth import authenticate_user, create_user, generate_token
+from app.services.usage_logger import log_usage_event
 
 router = APIRouter(tags=["Auth"])
 
@@ -68,6 +69,13 @@ async def login(form_data: OAuth2PasswordRequestForm = Depends(), db: AsyncSessi
     if not user:
         raise HTTPException(status_code=401, detail="Invalid credentials")
     token = generate_token(user)
+
+    await log_usage_event(
+        db=db,
+        organization_id=user.organization_id,
+        user_id=user.id,
+        event_type=UsageEventType.LOGIN,
+    )
 
     return LoginResponse(
         access_token=token["access_token"],

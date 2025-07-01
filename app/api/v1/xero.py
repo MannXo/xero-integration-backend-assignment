@@ -13,8 +13,9 @@ from starlette.requests import Request
 from app.config import settings
 from app.core.dependencies import get_current_user
 from app.core.session import get_db
-from app.models.db_models import InvoiceData, InvoiceStatus, Tenant, Token, UploadedFile, User
+from app.models.db_models import InvoiceData, InvoiceStatus, Tenant, Token, UploadedFile, UsageEventType, User
 from app.models.schemas import SyncRequest, TenantResponse, XeroAuthResponse
+from app.services.usage_logger import log_usage_event
 from app.services.xero_service import create_invoice, get_access_token, get_connections
 
 router = APIRouter(tags=["Xero"])
@@ -157,6 +158,13 @@ async def sync_invoices(
             logger.error(f"Exception syncing {filename}: {e}")
             await db.rollback()
             failed += 1
+
+    await log_usage_event(
+        db=db,
+        organization_id=current_user.organization_id,
+        user_id=current_user.id,
+        event_type=UsageEventType.XERO_SYNC,
+    )
 
     logger.info(f"Xero sync summary - Success: {success}, Failed: {failed}")
     return RedirectResponse("/", status_code=303)

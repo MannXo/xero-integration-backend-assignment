@@ -13,7 +13,7 @@ from starlette.status import HTTP_404_NOT_FOUND
 from app.config import settings
 from app.core.dependencies import get_current_user
 from app.core.session import get_db
-from app.models.db_models import InvoiceStatus, UploadedFile, User
+from app.models.db_models import InvoiceStatus, UploadedFile, UsageEventType, User
 from app.models.schemas import FileListItem, UploadFilesResponse
 from app.services.minio_client import (
     delete_file_from_minio,
@@ -22,6 +22,7 @@ from app.services.minio_client import (
     guess_mime_type,
     upload_file_to_minio,
 )
+from app.services.usage_logger import log_usage_event
 from app.tasks.invoice_tasks import process_invoices_task
 
 router = APIRouter(tags=["File"])
@@ -69,6 +70,14 @@ async def upload_files(
         uploaded_files.append({"file_id": uploaded.id, "filename": uploaded_file.filename})
 
     await db.commit()
+
+    await log_usage_event(
+        db=db,
+        organization_id=current_user.organization_id,
+        user_id=current_user.id,
+        event_type=UsageEventType.FILE_UPLOAD,
+        notes=f"Uploaded file(s): {uploaded_files}",
+    )
 
     file_ids = [f["file_id"] for f in uploaded_files]
     process_invoices_task.delay(file_ids, current_user.id)
