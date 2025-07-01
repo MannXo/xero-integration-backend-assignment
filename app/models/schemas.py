@@ -40,6 +40,10 @@ class RegisterOrgRequest(BaseModel):
     password: str
 
 
+class RegisterClientRequest(BaseModel):
+    name: str
+
+
 # === RESPONSE MODELS ===
 class LoginResponse(BaseModel):
     access_token: str

@@ -2,9 +2,10 @@ from fastapi import APIRouter, Depends, HTTPException
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.dependencies import get_admin_user, get_current_user
 from app.core.session import get_db
-from app.models.db_models import Organization, User, UserRole
-from app.models.schemas import RegisterOrgRequest, RegisterResponse, LoginResponse
+from app.models.db_models import Client, Organization, User, UserRole
+from app.models.schemas import RegisterClientRequest, RegisterOrgRequest, RegisterResponse, LoginResponse
 from app.services.auth import authenticate_user, create_user, generate_token
 
 router = APIRouter(tags=["Auth"])
@@ -38,6 +39,26 @@ async def register_org(
     await db.commit()
 
     return RegisterResponse(msg="Organization and user created", user_id=user.id)
+
+
+@router.post("/register-client")
+async def register_client_company(
+    payload: RegisterClientRequest,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_admin_user),
+):
+    """Create a client company under the current user's organization."""
+
+    client = Client(
+        name=payload.name,
+        organization_id=current_user.organization_id,
+    )
+
+    db.add(client)
+    await db.commit()
+    await db.refresh(client)
+
+    return {"msg": "Client created", "client_id": client.id}
 
 
 @router.post("/login", response_model=LoginResponse)
