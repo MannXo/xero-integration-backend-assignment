@@ -21,6 +21,13 @@ class UserRole(enum.Enum):
     MEMBER = "member"
 
 
+class UsageEventType(str, enum.Enum):
+    FILE_UPLOAD = "file_upload"
+    INVOICE_PROCESSED = "invoice_processed"
+    XERO_SYNC = "xero_sync"
+    LOGIN = "login"
+
+
 class Organization(Base):
     __tablename__ = "organizations"
 
@@ -178,3 +185,15 @@ class InvoiceLineItemAudit(Base):
     field_name = Column(String, nullable=False)
     old_value = Column(Text, nullable=True)
     new_value = Column(Text, nullable=True)
+
+
+class UsageEvent(Base):
+    __tablename__ = "usage_events"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid_lib.uuid4)
+    organization_id = Column(UUID(as_uuid=True), ForeignKey("organizations.id"), nullable=False)
+    user_id = Column(UUID(as_uuid=True), ForeignKey("users.id"), nullable=False)
+    event_type = Column(Enum(UsageEventType), nullable=False)
+    timestamp = Column(DateTime(timezone=True), default=datetime.datetime.now(datetime.timezone.utc))
+    invoice_id = Column(UUID(as_uuid=True), ForeignKey("invoice_data.id"), nullable=True)
+    notes = Column(Text, nullable=True)
