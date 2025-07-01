@@ -1,7 +1,7 @@
 from datetime import datetime
 from typing import List, Optional
 from uuid import UUID
-from pydantic import BaseModel
+from pydantic import BaseModel, EmailStr
 
 # === REQUEST MODELS ===
 
@@ -32,6 +32,12 @@ class InvoiceCorrectionRequest(BaseModel):
 
 class SyncRequest(BaseModel):
     tenant_id: str
+
+
+class RegisterOrgRequest(BaseModel):
+    org_name: str
+    email: EmailStr
+    password: str
 
 
 # === RESPONSE MODELS ===
