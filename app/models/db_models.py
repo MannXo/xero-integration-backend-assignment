@@ -26,7 +26,8 @@ class Organization(Base):
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid_lib.uuid4)
     name = Column(String(255), nullable=False, unique=True)
-    invoice_limit = Column(Integer, nullable=True)
+    invoice_limit = Column(Integer, default=100, nullable=False)
+    usage_reset_at = Column(DateTime(timezone=True), default=datetime.datetime.now(datetime.timezone.utc))
     created_at = Column(DateTime(timezone=True), default=datetime.datetime.now(datetime.timezone.utc))
 
     users = relationship("User", back_populates="organization", cascade="all, delete-orphan")
@@ -42,8 +43,6 @@ class User(Base):
 
     subscription_plan = Column(String(50), default="Free")
     monthly_usage = Column(Integer, default=0, nullable=False)
-    usage_limit = Column(Integer, default=100, nullable=False)
-    usage_reset_at = Column(DateTime(timezone=True), default=datetime.datetime.now(datetime.timezone.utc))
     organization_id = Column(UUID(as_uuid=True), ForeignKey("organizations.id"), nullable=True)
     role = Column(Enum(UserRole), default=UserRole.MEMBER, nullable=False)
 
