@@ -7,9 +7,10 @@ from celery import shared_task
 from loguru import logger
 
 from app.core.session import AsyncSessionLocal as async_session
-from app.models.db_models import UploadedFile, User
+from app.models.db_models import UploadedFile, UsageEventType, User
 from app.services.invoice_processor import process_selected_files
 from app.services.usage import enforce_user_usage_limit
+from app.services.usage_logger import log_usage_event
 
 
 @shared_task(name="process_invoices_task")
@@ -36,5 +37,14 @@ async def _process_selected_files(file_ids: list[str], user_id: str):
 
             try:
                 await process_selected_files(file, session, user)
+
+                await log_usage_event(
+                    db=session,
+                    organization_id=user.organization_id,
+                    user_id=user.id,
+                    event_type=UsageEventType.INVOICE_PROCESSED,
+                    notes=f"Processed invoice {file.id}",
+                )
+
             except Exception as e:
                 logger.error(f"Failed to process file {file_id}: {e}")
