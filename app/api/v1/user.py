@@ -38,7 +38,7 @@ async def get_current_user_info(
         email=current_user.email,
         subscription_plan=current_user.subscription_plan,
         monthly_usage=current_user.monthly_usage,
-        usage_limit=current_user.usage_limit,
-        usage_reset_at=current_user.usage_reset_at,
+        organization_id=current_user.organization_id,
+        role=current_user.role,
         created_at=current_user.created_at,
     )
