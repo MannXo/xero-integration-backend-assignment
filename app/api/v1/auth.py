@@ -19,7 +19,9 @@ router = APIRouter(tags=["Auth"])
 
 
 @router.post("/register-user", response_model=RegisterResponse)
-async def register_user(data: CreateUserRequest, db: AsyncSession = Depends(get_db), admin_user: User = Depends(get_admin_user)):
+async def register_user(
+    data: CreateUserRequest, db: AsyncSession = Depends(get_db), admin_user: User = Depends(get_admin_user)
+):
     """Register a new user with email and password."""
     user: User = await create_user(
         db,
