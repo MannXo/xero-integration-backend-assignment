@@ -2,10 +2,16 @@ from fastapi import APIRouter, Depends, HTTPException
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.dependencies import get_admin_user, get_current_user
+from app.core.dependencies import get_admin_user
 from app.core.session import get_db
 from app.models.db_models import Client, Organization, UsageEventType, User, UserRole
-from app.models.schemas import RegisterClientRequest, RegisterOrgRequest, RegisterResponse, LoginResponse
+from app.models.schemas import (
+    CreateUserRequest,
+    RegisterClientRequest,
+    RegisterOrgRequest,
+    RegisterResponse,
+    LoginResponse,
+)
 from app.services.auth import authenticate_user, create_user, generate_token
 from app.services.usage_logger import log_usage_event
 
@@ -13,9 +19,15 @@ router = APIRouter(tags=["Auth"])
 
 
 @router.post("/register-user", response_model=RegisterResponse)
-async def register_user(form_data: OAuth2PasswordRequestForm = Depends(), db: AsyncSession = Depends(get_db)):
+async def register_user(data: CreateUserRequest, db: AsyncSession = Depends(get_db), admin_user: User = Depends(get_admin_user)):
     """Register a new user with email and password."""
-    user = await create_user(db, email=form_data.username, password=form_data.password)
+    user: User = await create_user(
+        db,
+        email=data.email,
+        password=data.password,
+        organization_id=admin_user.organization_id,
+        role=data.role,
+    )
     return RegisterResponse(msg="User created", user_id=user.id)
 
 
