@@ -3,6 +3,8 @@ from typing import List, Optional
 from uuid import UUID
 from pydantic import BaseModel, EmailStr
 
+from app.models.db_models import UserRole
+
 # === REQUEST MODELS ===
 
 
@@ -42,6 +44,12 @@ class RegisterOrgRequest(BaseModel):
 
 class RegisterClientRequest(BaseModel):
     name: str
+
+
+class CreateUserRequest(BaseModel):
+    email: EmailStr
+    password: str
+    role: Optional[UserRole] = UserRole.MEMBER
 
 
 # === RESPONSE MODELS ===
@@ -123,10 +131,9 @@ class UsageResponse(BaseModel):
 class UserProfileResponse(BaseModel):
     email: str
     subscription_plan: str
-    monthly_usage: int
-    usage_limit: int
-    usage_reset_at: Optional[datetime]
+    organization_id: UUID
     created_at: datetime
+    role: str
 
     class Config:
         orm_mode = True
@@ -139,6 +146,15 @@ class XeroAuthResponse(BaseModel):
 class TenantResponse(BaseModel):
     tenant_id: str
     tenant_name: str
+
+    class Config:
+        orm_mode = True
+
+
+class ClientWithUsageResponse(BaseModel):
+    id: UUID
+    name: str
+    usage: int
 
     class Config:
         orm_mode = True
