@@ -20,9 +20,14 @@
 
     <div id="main-section" style="display:none;">
         <h2>Welcome, <span id="user-email"></span></h2>
-        <p>Plan: <span id="plan"></span> | Usage: <span id="usage"></span>/<span id="limit"></span></p>
 
         <hr>
+        <hr>
+
+        <div id="admin-controls" style="display:none;">
+            <button onclick="goToAdmin()" class="...">Go to Admin Panel</button>
+        </div>
+
         <button id="xero-auth-btn">Connect Xero</button>
 
         <h3>Upload Files</h3>
@@ -103,9 +108,10 @@
             const user = await res.json();
 
             document.getElementById("user-email").innerText = user.email;
-            document.getElementById("plan").innerText = user.subscription_plan;
-            document.getElementById("usage").innerText = user.monthly_usage;
-            document.getElementById("limit").innerText = user.usage_limit;
+            
+            if (user.role === "admin") {
+                document.getElementById("admin-controls").style.display = "block";
+            }
 
             fetchFiles();
             fetchTenants();
@@ -245,7 +251,15 @@ document.getElementById("xero-auth-btn").onclick = async () => {
             </tr>`;
         }
     }
-
+function goToAdmin() {
+    const token = localStorage.getItem("token");
+    if (!token) {
+        alert("You're not logged in.");
+        return;
+    }
+    // Redirect
+    window.location.href = "/admin";
+}
     </script>
 </body>
 </html>
