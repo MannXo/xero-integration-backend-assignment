@@ -11,8 +11,9 @@
     <button onclick="logout()">Logout</button>
     <hr>
 
-    <h2>Organization Usage</h2>
-    <p>Plan: <span id="plan"></span> | Usage: <span id="usage"></span>/<span id="limit"></span></p>
+<h2>Organization Usage</h2>
+<p>Latest Month: <span id="usage-month">Loading...</span></p>
+<p>Usage Count: <span id="usage-count">Loading...</span></p>
 
     <hr>
 
@@ -146,8 +147,29 @@ document.getElementById("user-form").addEventListener("submit", async function (
             localStorage.removeItem("token");
             window.location.href = "/";
         }
+async function loadOrganizationUsage() {
+    try {
+      const res = await fetch(`${apiBase}/admin/organization-usage`, {
+        headers: {
+          Authorization: `Bearer ${localStorage.getItem("token")}`,
+          "Content-Type": "application/json",
+        },
+      });
 
+      if (!res.ok) throw new Error("Failed to fetch usage");
+
+      const data = await res.json();
+
+      document.getElementById("usage-month").innerText = data.month || "No data";
+      document.getElementById("usage-count").innerText = data.event_count ?? 0;
+    } catch (error) {
+      console.error(error);
+      document.getElementById("usage-month").innerText = "Error";
+      document.getElementById("usage-count").innerText = "-";
+    }
+  }
         loadAdminData();
+        loadOrganizationUsage();
     </script>
 </body>
 </html>
