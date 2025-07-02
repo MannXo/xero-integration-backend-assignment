@@ -1,10 +1,11 @@
-from fastapi import FastAPI, Request
+from fastapi import Depends, FastAPI, Request
 from fastapi.openapi.utils import get_openapi
 from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from starlette.middleware.sessions import SessionMiddleware
 
+from app.core.dependencies import get_admin_user
 import app.models.db_models as db_models
 from app.api.v1 import api_router
 from app.core.logging import setup_logging
@@ -32,6 +33,11 @@ async def read_root(request: Request):
 @app.get("/dashboard")
 async def read_dashboard(request: Request):
     return templates.TemplateResponse("dashboard.html", {"request": request})
+
+
+@app.get("/admin", response_class=HTMLResponse)
+async def read_admin(request: Request):
+    return templates.TemplateResponse("admin.html", {"request": request})
 
 
 @app.get("/openapi.json", include_in_schema=False)
