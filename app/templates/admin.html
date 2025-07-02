@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Admin Panel</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+    <h1>Admin Panel</h1>
+
+    <button onclick="logout()">Logout</button>
+    <hr>
+
+    <h2>Organization Usage</h2>
+    <p>Plan: <span id="plan"></span> | Usage: <span id="usage"></span>/<span id="limit"></span></p>
+
+    <hr>
+
+    <h2>Clients</h2>
+    <table border="1">
+        <thead>
+            <tr><th>Client ID</th><th>Name</th><th>Usage</th></tr>
+        </thead>
+        <tbody id="clients-table"></tbody>
+    </table>
+
+    <h3>Create New Client</h3>
+    <form id="client-form">
+        <label>Name: <input type="text" id="client-name" required></label>
+        <button type="submit">Create Client</button>
+    </form>
+    <p id="client-msg"></p>
+
+    <hr>
+
+    <h2>Invite User</h2>
+<form id="user-form">
+    <label>Email: <input type="email" id="user-email" required></label><br>
+    <label>Password: <input type="password" id="user-password" required></label><br>
+    <label>Role:
+        <select id="user-role">
+            <option value="member" selected>Member</option>
+            <option value="admin">Admin</option>
+        </select>
+    </label><br>
+    <button type="submit">Register User</button>
+</form>
+
+    <p id="user-msg"></p>
+
+    <script>
+        const apiBase = "/api/v1";
+
+        if (!localStorage.getItem("token")) {
+            alert("You must be logged in as an admin to view this page.");
+            window.location.href = "/";
+        }
+
+        const headers = {
+            Authorization: `Bearer ${localStorage.getItem("token")}`,
+            "Content-Type": "application/json"
+        };
+
+        async function loadAdminData() {
+            const userRes = await fetch(`${apiBase}/user/me`, { headers });
+            const user = await userRes.json();
+            document.getElementById("plan").innerText = user.subscription_plan;
+            document.getElementById("usage").innerText = user.monthly_usage;
+            document.getElementById("limit").innerText = user.usage_limit;
+            fetchClients();
+        }
+
+        async function fetchClients() {
+            try {
+                const res = await fetch(`/api/v1/admin/clients`, { headers }); // Placeholder
+                if (!res.ok) throw new Error("Failed to fetch clients");
+                const clients = await res.json();
+
+                const table = document.getElementById("clients-table");
+                table.innerHTML = "";
+                clients.forEach(client => {
+                    table.innerHTML += `<tr>
+                        <td>${client.id}</td>
+                        <td>${client.name}</td>
+                        <td>${client.usage || "-"}</td>
+                    </tr>`;
+                });
+            } catch (err) {
+                console.error("Error loading clients:", err);
+                alert("Could not load clients.");
+            }
+        }
+
+        document.getElementById("client-form").onsubmit = async (e) => {
+            e.preventDefault();
+            const name = document.getElementById("client-name").value;
+
+            const res = await fetch(`${apiBase}/auth/register-client`, {
+                method: "POST",
+                headers,
+                body: JSON.stringify({ name })
+            });
+
+            const msg = document.getElementById("client-msg");
+            if (res.ok) {
+                msg.innerText = "Client created.";
+                document.getElementById("client-name").value = "";
+                fetchClients();
+            } else {
+                const error = await res.json();
+                msg.innerText = error.detail || "Failed to create client.";
+            }
+        };
+
+
+document.getElementById("user-form").addEventListener("submit", async function (e) {
+    e.preventDefault();
+
+    const email = document.getElementById("user-email").value;
+    const password = document.getElementById("user-password").value;
+    const role = document.getElementById("user-role").value;
+    const payload = {
+        email: email,
+        password: password,
+        role: role
+    };
+    const res = await fetch(`${apiBase}/auth/register-user`, {
+        method: "POST",
+        headers: {
+            ...headers,
+            "Content-Type": "application/json"
+        },
+        body: JSON.stringify(payload)
+    });
+
+    if (res.ok) {
+        alert("User created successfully");
+    } else {
+        const text = await res.text();
+        alert("Failed to create user: " + text);
+    }
+});
+
+
+        function logout() {
+            localStorage.removeItem("token");
+            window.location.href = "/";
+        }
+
+        loadAdminData();
+    </script>
+</body>
+</html>
