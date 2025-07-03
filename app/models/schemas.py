@@ -33,7 +33,7 @@ class InvoiceCorrectionRequest(BaseModel):
 
 
 class SyncRequest(BaseModel):
-    tenant_id: str
+    client_id: str
 
 
 class RegisterOrgRequest(BaseModel):
