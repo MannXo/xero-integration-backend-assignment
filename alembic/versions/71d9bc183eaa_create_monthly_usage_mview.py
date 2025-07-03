@@ -35,4 +35,4 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
-    op.execute("DROP MATERIALIZED VIEW IF EXISTS monthly_usage_view")
+    op.execute("DROP VIEW IF EXISTS monthly_usage_view")
