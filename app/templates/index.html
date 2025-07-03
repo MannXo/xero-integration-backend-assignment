@@ -20,6 +20,8 @@
 
     <div id="main-section" style="display:none;">
         <h2>Welcome, <span id="user-email"></span></h2>
+        <select id="client-select"></select>
+        <span id="xero-status" style="margin-left: 1em; font-weight: bold;"></span>
 
         <hr>
         <hr>
@@ -57,13 +59,12 @@
 
 
         <hr>
-        <a href="/dashboard" class="bg-green-500 text-white px-4 py-2 rounded inline-block mb-4">Correct Invoices</a>
-        
+        <button id="correction-btn" class="bg-green-500 text-white px-4 py-2 rounded inline-block mb-4" onclick="goToCorrection()">Correct Invoices</button>
+
 
         <hr>
 
         <h3>Sync to Xero</h3>
-        <select id="tenant-select"></select>
         <button onclick="syncToXero()" class="bg-blue-500 text-white px-4 py-2 rounded">Sync</button>
 
         <hr>
@@ -112,9 +113,9 @@
             if (user.role === "admin") {
                 document.getElementById("admin-controls").style.display = "block";
             }
-
+            window.userOrgId = user.organization_id;
             fetchFiles();
-            fetchTenants();
+            await loadClients();
         }
 
         document.getElementById("upload-form").onsubmit = async (e) => {
@@ -126,6 +127,8 @@
             for (let file of files) {
                 formData.append("files", file);
             }
+            
+            formData.append("client_id", currentClientId);
 
             const res = await fetch(`${apiBase}/files/upload`, {
                 method: "POST",
@@ -144,7 +147,7 @@
 document.getElementById("xero-auth-btn").onclick = async () => {
     const token = localStorage.getItem("token");
 
-    const res = await fetch(`${apiBase}/xero/auth`, {
+    const res = await fetch(`${apiBase}/xero/auth?client_id=${currentClientId}`, {
         method: "GET",
         headers: {
             Authorization: `Bearer ${token}`
@@ -163,56 +166,75 @@ document.getElementById("xero-auth-btn").onclick = async () => {
     }
 };
 
-    async function fetchTenants() {
-        try {
-            const res = await fetch(`${apiBase}/xero/tenants`, {
-                headers: { Authorization: `Bearer ${localStorage.getItem("token")}` }
-            });
-            if (!res.ok) throw new Error("Failed to fetch tenants");
-            const tenants = await res.json();
-            const select = document.getElementById("tenant-select");
-            tenants.forEach(tenant => {
-                const option = document.createElement("option");
-                option.value = tenant.tenant_id;
-                option.textContent = tenant.tenant_name || `Tenant ${tenant.tenant_id}`;
-                select.appendChild(option);
-            });
-        } catch (error) {
-            console.error("Error fetching tenants:", error);
-            alert("Failed to load tenants. Please try again.");
-        }
+async function loadClients() {
+    const res = await fetch(`${apiBase}/admin/clients`, {
+        headers: { Authorization: `Bearer ${localStorage.getItem("token")}` }
+    });
+    const clients = await res.json();
+    const select = document.getElementById("client-select");
+    select.innerHTML = "";
+    clients.forEach(client => {
+        const opt = document.createElement("option");
+        opt.value = client.id;
+        opt.textContent = client.name;
+        select.appendChild(opt);
+    });
+    select.onchange = updateClientContext;
+    if (clients.length > 0) {
+        select.value = clients[0].id;
+        updateClientContext();
     }
+}
+
+let currentClientId = null;
+
+async function updateClientContext() {
+    currentClientId = document.getElementById("client-select").value;
+    updateXeroStatus();
+    fetchFiles();
+}
+
+async function updateXeroStatus() {
+    const res = await fetch(`${apiBase}/xero/status/${currentClientId}`, {
+        headers: { Authorization: `Bearer ${localStorage.getItem("token")}` }
+    });
+    const { connected } = await res.json();
+    document.getElementById("xero-status").innerText = connected ? "Connected to Xero ✅" : "Not Connected ❌";
+}
 
 
     async function syncToXero() {
-        const tenantId = document.getElementById("tenant-select").value;
-        if (!tenantId) {
-            alert("Please select a tenant.");
-            return;
-        }
-        const payload = {tenant_id: tenantId };
-        console.log("Sending sync payload:", payload);
-        try {
-            const res = await fetch(`${apiBase}/xero/sync`, {
-                method: "POST",
-                headers: {
-                    Authorization: `Bearer ${localStorage.getItem("token")}`,
-                    "Content-Type": "application/json"
-                },
-                body: JSON.stringify(payload)
-            });
-            if (res.ok) {
-                alert("Sync started. Check logs for details.");
-                window.location.reload();
-            } else {
-                const error = await res.json();
-                alert(`Sync failed: ${error.detail || "Unknown error"}`);
-            }
-        } catch (error) {
-            console.error("Error syncing to Xero:", error);
-            alert("Sync failed. Please try again.");
-        }
+    const clientId = document.getElementById("client-select").value;
+    if (!clientId) {
+        alert("Please select a client.");
+        return;
     }
+
+    const payload = { client_id: clientId };
+    console.log("Sending sync payload:", payload);
+
+    try {
+        const res = await fetch(`${apiBase}/xero/sync`, {
+            method: "POST",
+            headers: {
+                Authorization: `Bearer ${localStorage.getItem("token")}`,
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify(payload)
+        });
+
+        if (res.ok) {
+            alert("Sync started. Check logs for details.");
+            window.location.reload();
+        } else {
+            const error = await res.json();
+            alert(`Sync failed: ${error.detail || "Unknown error"}`);
+        }
+    } catch (error) {
+        console.error("Error syncing to Xero:", error);
+        alert("Sync failed. Please try again.");
+    }
+}
 
         if (localStorage.getItem("token")) loadMain();
     let currentTab = "inbox";
@@ -222,35 +244,46 @@ document.getElementById("xero-auth-btn").onclick = async () => {
         fetchFiles();
     }
 
-    async function fetchFiles() {
-        const res = await fetch(`${apiBase}/files/list_files`, {
-            headers: { Authorization: `Bearer ${localStorage.getItem("token")}` }
-        });
-
-        const files = await res.json();
-        const table = document.getElementById("file-table");
-        table.innerHTML = "";
-
-        // Filter based on current tab
-        let filtered = [];
-        if (currentTab === "inbox") {
-            filtered = files.filter(f => f.status === "Ready" || f.status === "Review");
-        } else if (currentTab === "processing") {
-            filtered = files.filter(f => f.status === "In Progress");
-        } else if (currentTab === "published") {
-            filtered = files.filter(f => f.status === "Published");
-        } else if (currentTab === "failed") {
-            filtered = files.filter(f => f.status === "Failed");
-        }
-
-        for (let file of filtered) {
-            table.innerHTML += `<tr>
-                <td>${file.filename}</td>
-                <td>${file.status}</td>
-                <td>${file.error || ""}</td>
-            </tr>`;
-        }
+async function fetchFiles() {
+    const clientId = document.getElementById("client-select").value;
+    if (!clientId) {
+        document.getElementById("file-table").innerHTML = "<tr><td colspan='3'>Select a client to view files.</td></tr>";
+        return;
     }
+
+    const res = await fetch(`${apiBase}/files/list_files?client_id=${clientId}`, {
+        headers: { Authorization: `Bearer ${localStorage.getItem("token")}` }
+    });
+
+    if (!res.ok) {
+        alert("Failed to fetch files.");
+        return;
+    }
+
+    const files = await res.json();
+    const table = document.getElementById("file-table");
+    table.innerHTML = "";
+
+    let filtered = [];
+    if (currentTab === "inbox") {
+        filtered = files.filter(f => f.status === "Ready" || f.status === "Review");
+    } else if (currentTab === "processing") {
+        filtered = files.filter(f => f.status === "In Progress");
+    } else if (currentTab === "published") {
+        filtered = files.filter(f => f.status === "Published");
+    } else if (currentTab === "failed") {
+        filtered = files.filter(f => f.status === "Failed");
+    }
+
+    for (let file of filtered) {
+        table.innerHTML += `<tr>
+            <td>${file.filename}</td>
+            <td>${file.status}</td>
+            <td>${file.error || ""}</td>
+        </tr>`;
+    }
+}
+
 function goToAdmin() {
     const token = localStorage.getItem("token");
     if (!token) {
@@ -260,6 +293,28 @@ function goToAdmin() {
     // Redirect
     window.location.href = "/admin";
 }
+
+function goToCorrection() {
+    const token = localStorage.getItem("token");
+    if (!token) {
+        alert("You're not logged in.");
+        return;
+    }
+    const clientId = document.getElementById("client-select").value;
+    if (!clientId) {
+        alert("Please select a client first.");
+        return;
+    }
+    // Redirect to correction page with client ID
+    window.location.href = `/correction?client_id=${clientId}`;
+}
+
+document.getElementById("client-select").addEventListener("change", () => {
+    selectedClientId = document.getElementById("client-select").value;
+    updateXeroStatus();
+    fetchFiles();
+});
+
     </script>
 </body>
 </html>
