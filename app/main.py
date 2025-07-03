@@ -1,4 +1,5 @@
-from fastapi import Depends, FastAPI, Request
+from uuid import UUID
+from fastapi import Depends, FastAPI, Query, Request
 from fastapi.openapi.utils import get_openapi
 from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
@@ -30,9 +31,9 @@ async def read_root(request: Request):
     return templates.TemplateResponse("index.html", {"request": request})
 
 
-@app.get("/dashboard")
-async def read_dashboard(request: Request):
-    return templates.TemplateResponse("dashboard.html", {"request": request})
+@app.get("/correction")
+async def read_correction(request: Request, client_id: UUID = Query(...)):
+    return templates.TemplateResponse("correction.html", {"request": request, "client_id": client_id})
 
 
 @app.get("/admin", response_class=HTMLResponse)
