@@ -38,7 +38,7 @@ async def get_clients_with_usage(
 @router.get("/organization-usage")
 async def get_organization_latest_month_usage(
     db: AsyncSession = Depends(get_db),
-    admin_user=Depends(get_admin_user),
+    admin_user: User = Depends(get_admin_user),
 ):
     org_id = admin_user.organization_id
 
