@@ -122,8 +122,14 @@
     }
 
     async function fetchInvoices() {
+      const urlParams = new URLSearchParams(window.location.search);
+      const clientId = urlParams.get('client_id');
+        if (!clientId) {
+    alert("Client ID missing from URL.");
+    return;
+  }
       try {
-        const response = await fetch('/api/v1/invoice/review-invoices', {
+        const response = await fetch(`/api/v1/invoice/review-invoices?client_id=${clientId}`, {
           headers: { 'Authorization': `Bearer ${localStorage.getItem('token')}` }
         });
         if (!response.ok) throw new Error('Failed to fetch invoices');
