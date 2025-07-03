@@ -3,7 +3,7 @@ from io import BytesIO
 from typing import List
 from uuid import UUID, uuid4
 
-from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
 from fastapi.responses import StreamingResponse
 from loguru import logger
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -33,6 +33,7 @@ ALLOWED_TYPES = {"application/pdf": ".pdf", "image/jpeg": ".jpg", "image/png": "
 @router.post("/upload", response_model=UploadFilesResponse)
 async def upload_files(
     files: List[UploadFile] = File(...),
+    client_id: UUID = Form(...),
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
@@ -60,7 +61,7 @@ async def upload_files(
 
         uploaded = UploadedFile(
             id=generated_uuid,
-            user_id=current_user.id,
+            client_id=client_id,
             filename=uploaded_file.filename,
             minio_object_name=object_key,
             upload_time=datetime.datetime.now(datetime.timezone.utc),
@@ -89,12 +90,13 @@ async def upload_files(
 
 @router.get("/list_files", response_model=List[FileListItem])
 async def list_files(
+    client_id: UUID = Query(...),
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
     """List uploaded files for the authenticated user."""
     try:
-        result = await db.execute(select(UploadedFile).where(UploadedFile.user_id == current_user.id))
+        result = await db.execute(select(UploadedFile).where(UploadedFile.client_id == client_id))
         files = result.scalars().all()
 
         return [
@@ -121,11 +123,6 @@ async def download_file(
     """Download a previously uploaded file by its ID."""
     try:
         file = await db.get(UploadedFile, file_id)
-        if not file or file.user_id != current_user.id:
-            logger.warning(
-                f"Download failed: file {file_id} not found or unauthorized for user {current_user.id}"
-            )
-            raise HTTPException(status_code=HTTP_404_NOT_FOUND, detail="File not found")
 
         content = await get_file_from_minio(file.minio_object_name)
         if content is None:
@@ -152,11 +149,6 @@ async def delete_file(
     """Delete a previously uploaded file by its ID."""
     try:
         file = await db.get(UploadedFile, file_id)
-        if not file or file.user_id != current_user.id:
-            logger.warning(
-                f"Delete failed: file {file_id} not found or unauthorized for user {current_user.id}"
-            )
-            raise HTTPException(status_code=HTTP_404_NOT_FOUND, detail="File not found")
 
         await delete_file_from_minio(file.minio_object_name)
         await db.delete(file)
@@ -177,8 +169,6 @@ async def preview_file(
     current_user: User = Depends(get_current_user),
 ):
     file = await db.get(UploadedFile, file_id)
-    if not file or file.user_id != current_user.id:
-        raise HTTPException(status_code=404, detail="File not found")
 
     content = await get_file_from_minio(file.minio_object_name)
     if content is None:
@@ -199,8 +189,6 @@ async def get_file_metadata(
     current_user: User = Depends(get_current_user),
 ):
     file = await db.get(UploadedFile, file_id)
-    if not file or file.user_id != current_user.id:
-        raise HTTPException(status_code=404, detail="File not found or unauthorized")
 
     mime_type = guess_mime_type(file.filename)
     if not mime_type:
@@ -219,7 +207,5 @@ async def get_presigned_url(
     current_user: User = Depends(get_current_user),
 ):
     file = await db.get(UploadedFile, file_id)
-    if not file or file.user_id != current_user.id:
-        raise HTTPException(status_code=404, detail="File not found or unauthorized")
     presigned_url = await generate_presigned_url(file.minio_object_name)
     return {"url": presigned_url}
