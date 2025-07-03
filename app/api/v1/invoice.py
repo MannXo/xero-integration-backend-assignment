@@ -1,6 +1,7 @@
 from typing import List
+from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from fastapi.responses import JSONResponse
 from loguru import logger
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -37,14 +38,18 @@ async def correct_invoice(
 
 
 @router.get("/review-invoices", response_model=List[InvoiceResponse])
-async def get_invoices(current_user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+async def get_invoices(
+    client_id: UUID = Query(...),
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
     """Retrieve all invoices with status ready and review and their line items for the user."""
     stmt = (
         select(InvoiceData)
         .join(UploadedFile, InvoiceData.uploaded_file_id == UploadedFile.id)
         .where(
             UploadedFile.status.in_([InvoiceStatus.READY, InvoiceStatus.REVIEW]),
-            UploadedFile.user_id == current_user.id,
+            UploadedFile.client_id == client_id,
         )
         .options(selectinload(InvoiceData.items), selectinload(InvoiceData.uploaded_file))
     )
