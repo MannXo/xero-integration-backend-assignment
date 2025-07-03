@@ -1,7 +1,8 @@
 import datetime
 from typing import List
+from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import RedirectResponse
 from loguru import logger
 from sqlalchemy import delete
@@ -13,7 +14,16 @@ from starlette.requests import Request
 from app.config import settings
 from app.core.dependencies import get_current_user
 from app.core.session import get_db
-from app.models.db_models import InvoiceData, InvoiceStatus, Tenant, Token, UploadedFile, UsageEventType, User
+from app.models.db_models import (
+    Client,
+    InvoiceData,
+    InvoiceStatus,
+    Tenant,
+    Token,
+    UploadedFile,
+    UsageEventType,
+    User,
+)
 from app.models.schemas import SyncRequest, TenantResponse, XeroAuthResponse
 from app.services.usage_logger import log_usage_event
 from app.services.xero_service import create_invoice, get_access_token, get_connections
@@ -22,13 +32,21 @@ router = APIRouter(tags=["Xero"])
 
 
 @router.get("/auth", response_model=XeroAuthResponse)
-async def authorize_xero(current_user: User = Depends(get_current_user)):
+async def authorize_xero(
+    client_id: UUID = Query(...),
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
     """Generate the Xero authorization URL for the user to connect their account."""
+    client = await db.get(Client, client_id)
+    if not client:
+        raise HTTPException(status_code=404, detail="Client not found")
+
     auth_url = (
         f"https://login.xero.com/identity/connect/authorize?"
         f"client_id={settings.xero_client_id}&response_type=code&"
         f"redirect_uri={settings.xero_redirect_uri}&scope=accounting.transactions&"
-        f"state={current_user.id}"
+        f"state={client.id}"
     )
 
     return {"auth_url": auth_url}
@@ -42,56 +60,65 @@ async def xero_callback(
     db: AsyncSession = Depends(get_db),
 ):
     """Handle OAuth2 callback from Xero and store tenant tokens."""
-    user_result = await db.execute(select(User).where(User.id == state))
-    current_user = user_result.scalars().first()
 
-    if not current_user:
-        raise HTTPException(status_code=400, detail="Invalid user")
+    try:
+        client_result = await db.execute(select(Client).where(Client.id == state))
+        client = client_result.scalars().first()
 
-    tokens = await get_access_token(code)
-    connections = await get_connections(tokens["access_token"])
-    obtained_at = datetime.datetime.now(datetime.timezone.utc)
+        if not client:
+            logger.error(f"Client not found for state: {state}")
+            raise HTTPException(status_code=400, detail="Invalid client")
 
-    stmt = select(Token).where(Token.user_id == current_user.id).order_by(Token.obtained_at.desc())
-    result = await db.execute(stmt)
-    existing_token = result.scalars().first()
+        tokens = await get_access_token(code)
+        connections = await get_connections(tokens["access_token"])
+        obtained_at = datetime.datetime.now(datetime.timezone.utc)
 
-    if existing_token:
-        existing_token.access_token = tokens["access_token"]
-        existing_token.refresh_token = tokens["refresh_token"]
-        existing_token.expires_at = obtained_at + datetime.timedelta(seconds=tokens["expires_in"])
-        existing_token.obtained_at = obtained_at
-        existing_token.revoked = False
-
-        await db.execute(delete(Tenant).where(Tenant.token_id == existing_token.id))
-        token_to_use = existing_token
-
-    else:
-        token_to_use = Token(
-            user_id=current_user.id,
-            access_token=tokens["access_token"],
-            refresh_token=tokens["refresh_token"],
-            expires_at=obtained_at + datetime.timedelta(seconds=tokens["expires_in"]),
-            obtained_at=obtained_at,
-            revoked=False,
+        stmt = (
+            select(Token).join(Tenant).where(Tenant.client_id == client.id).order_by(Token.obtained_at.desc())
         )
-        db.add(token_to_use)
-        await db.flush()
+        result = await db.execute(stmt)
+        existing_token = result.scalars().first()
 
-    tenants_to_add = []
-    for conn in connections:
-        tenant = Tenant(
-            token_id=token_to_use.id,
-            tenant_id=conn["tenantId"],
-            tenant_type=conn["tenantType"],
-            tenant_name=conn["tenantName"],
-        )
-        tenants_to_add.append(tenant)
+        if existing_token:
+            existing_token.access_token = tokens["access_token"]
+            existing_token.refresh_token = tokens["refresh_token"]
+            existing_token.expires_at = obtained_at + datetime.timedelta(seconds=tokens["expires_in"])
+            existing_token.obtained_at = obtained_at
+            existing_token.revoked = False
 
-    db.add_all(tenants_to_add)
+            await db.execute(delete(Tenant).where(Tenant.token_id == existing_token.id))
+            token_to_use = existing_token
 
-    await db.commit()
-    return RedirectResponse("/")
+        else:
+            token_to_use = Token(
+                access_token=tokens["access_token"],
+                refresh_token=tokens["refresh_token"],
+                expires_at=obtained_at + datetime.timedelta(seconds=tokens["expires_in"]),
+                obtained_at=obtained_at,
+                revoked=False,
+            )
+            db.add(token_to_use)
+            await db.flush()
+
+        tenants_to_add = []
+        for conn in connections:
+            tenant = Tenant(
+                token_id=token_to_use.id,
+                client_id=client.id,
+                tenant_id=conn["tenantId"],
+                tenant_type=conn["tenantType"],
+                tenant_name=conn["tenantName"],
+            )
+            tenants_to_add.append(tenant)
+
+        db.add_all(tenants_to_add)
+
+        await db.commit()
+        return RedirectResponse("/")
+    except Exception as error:
+        logger.error(f"Error during Xero callback: {error}")
+        await db.rollback()
+        raise HTTPException(status_code=500, detail="Failed to process Xero callback")
 
 
 @router.post("/sync")
@@ -102,23 +129,31 @@ async def sync_invoices(
 ):
     """Manually trigger syncing of processed invoices to a connected Xero tenant."""
     logger.info(f"Received sync request: {sync_request.dict()}")
-    tenant_id = sync_request.tenant_id
-    stmt = (
-        select(Tenant)
-        .join(Token)
-        .where(Tenant.tenant_id == tenant_id, Token.user_id == current_user.id, Token.id == Tenant.token_id)
-    )
-    result = await db.execute(stmt)
-    tenant = result.scalars().first()
+    client_id = sync_request.client_id
+    tenant_stmt = select(Tenant).where(Tenant.client_id == client_id)
+    tenant_result = await db.execute(tenant_stmt)
+    tenant = tenant_result.scalars().first()
 
     if not tenant:
-        raise HTTPException(status_code=401, detail="Invalid or unauthorized tenant ID")
+        raise HTTPException(status_code=403, detail="Unauthorized tenant access")
+
+    token_stmt = select(Token).where(Token.id == tenant.token_id).order_by(Token.obtained_at.desc())
+    token_result = await db.execute(token_stmt)
+    token = token_result.scalars().first()
+
+    if not token:
+        raise HTTPException(status_code=400, detail="Client is not connected to Xero")
 
     stmt = select(UploadedFile).where(
-        UploadedFile.status == "Processed", UploadedFile.user_id == current_user.id
+        UploadedFile.status == InvoiceStatus.READY, UploadedFile.client_id == client_id
     )
     result = await db.execute(stmt)
     processed_files = result.scalars().all()
+    if not processed_files:
+        logger.info("No processed files found for syncing")
+        return RedirectResponse("/", status_code=303)
+    logger.info(f"Found {len(processed_files)} processed files to sync")
+
     processed_files_data = [{"id": f.id, "filename": f.filename} for f in processed_files]
     success, failed = 0, 0
 
@@ -140,7 +175,9 @@ async def sync_invoices(
                 continue
 
             logger.info(f"Processing file {filename} to sync with Xero")
-            status_code, resp = await create_invoice(invoice, tenant_id, db=db, current_user=current_user)
+            status_code, resp = await create_invoice(
+                invoice, tenant.tenant_id, db=db, current_user=current_user, client_id=client_id
+            )
 
             if 200 <= status_code < 300:
                 file_stmt = select(UploadedFile).where(UploadedFile.id == file_id)
@@ -170,19 +207,27 @@ async def sync_invoices(
     return RedirectResponse("/", status_code=303)
 
 
-@router.get("/tenants", response_model=List[TenantResponse])
-async def get_user_tenants(
-    db: AsyncSession = Depends(get_db), current_user: User = Depends(get_current_user)
+@router.get("/status/{client_id}")
+async def get_xero_connection_status(
+    client_id: UUID,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ):
-    tokens_result = await db.execute(
-        select(Token).where(Token.user_id == current_user.id, Token.revoked == False)
+    """Check if the given client is connected to Xero."""
+    stmt = select(Client).where(Client.id == client_id)
+    result = await db.execute(stmt)
+    client = result.scalars().first()
+
+    if not client or client.organization_id != current_user.organization_id:
+        raise HTTPException(status_code=403, detail="Unauthorized client access")
+
+    tenant_stmt = (
+        select(Tenant)
+        .join(Token, Tenant.token_id == Token.id)
+        .where(Tenant.client_id == client.id, Token.revoked == False)
+        .order_by(Token.obtained_at.desc())
     )
-    tokens = tokens_result.scalars().all()
+    tenant_result = await db.execute(tenant_stmt)
+    tenant = tenant_result.scalars().first()
 
-    if not tokens:
-        return []
-
-    tenants_result = await db.execute(select(Tenant).where(Tenant.token_id.in_([t.id for t in tokens])))
-    tenants = tenants_result.scalars().all()
-
-    return [{"tenant_id": str(t.tenant_id), "tenant_name": t.tenant_name} for t in tenants]
+    return {"connected": tenant is not None}
