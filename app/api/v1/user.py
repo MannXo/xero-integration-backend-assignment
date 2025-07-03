@@ -21,8 +21,6 @@ async def get_user_usage(
         email=current_user.email,
         subscription_plan=current_user.subscription_plan,
         monthly_usage=current_user.monthly_usage,
-        usage_limit=current_user.usage_limit,
-        usage_reset_at=current_user.usage_reset_at,
     )
 
 
