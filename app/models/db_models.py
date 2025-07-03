@@ -63,19 +63,17 @@ class Client(Base):
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid_lib.uuid4)
     organization_id = Column(UUID(as_uuid=True), ForeignKey("organizations.id"), nullable=False)
     name = Column(String(255), nullable=False)
-    xero_tenant_id = Column(String(255), nullable=True)
     created_at = Column(DateTime(timezone=True), default=datetime.datetime.now(datetime.timezone.utc))
 
     organization = relationship("Organization", back_populates="client")
-    token = relationship("Token", back_populates="client", cascade="all, delete-orphan")
     uploads = relationship("UploadedFile", back_populates="client", cascade="all, delete")
+    tenant = relationship("Tenant", uselist=False, back_populates="client", cascade="all, delete-orphan")
 
 
 class Token(Base):
     __tablename__ = "tokens"
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid_lib.uuid4)
-    client_id = Column(UUID(as_uuid=True), ForeignKey("client.id"), nullable=False)
     access_token = Column(String, nullable=False)
     refresh_token = Column(String, nullable=False)
     expires_at = Column(DateTime(timezone=True), nullable=False)
@@ -83,19 +81,20 @@ class Token(Base):
     revoked = Column(Boolean, default=False)
     last_used_at = Column(DateTime(timezone=True))
 
-    client = relationship("Client", back_populates="token")
     tenants = relationship("Tenant", back_populates="token", cascade="all, delete-orphan")
 
 
 class Tenant(Base):
     __tablename__ = "tenants"
 
-    tenant_id = Column(UUID(as_uuid=True), primary_key=True)
+    tenant_id = Column(String(255), primary_key=True)
     token_id = Column(UUID(as_uuid=True), ForeignKey("tokens.id", ondelete="CASCADE"), nullable=False)
+    client_id = Column(UUID(as_uuid=True), ForeignKey("client.id", ondelete="CASCADE"), nullable=False)
     tenant_type = Column(String(50), nullable=False)
     tenant_name = Column(String(255), nullable=False)
 
     token = relationship("Token", back_populates="tenants")
+    client = relationship("Client", back_populates="tenant")
 
 
 class UploadedFile(Base):
@@ -110,7 +109,7 @@ class UploadedFile(Base):
         nullable=False,
         default=InvoiceStatus.IN_PROGRESS,
     )
-    xero_invoice_id = Column(String, nullable=True)
+    xero_invoice_id = Column(String, nullable=True)  # drop
     minio_object_name = Column(String, nullable=False)
     error = Column(Text, nullable=True)
 
@@ -201,6 +200,7 @@ class UsageEvent(Base):
 
 class MonthlyUsageView(Base):
     __tablename__ = "monthly_usage_view"
+    __table_args__ = {"info": {"is_view": True}}
 
     organization_id = Column(UUID(as_uuid=True), primary_key=True)
     month = Column(DateTime(timezone=True), primary_key=True)
