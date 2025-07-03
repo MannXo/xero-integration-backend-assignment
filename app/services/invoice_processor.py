@@ -212,6 +212,7 @@ async def process_selected_files(file: UploadedFile, db: AsyncSession, user: Use
 
         invoice_db = InvoiceData(
             uploaded_file_id=file.id,
+            client_id=file.client_id,
             invoice_number=result.get("invoice_number", file.filename.split(".")[0]),
             date=date,
             due_date=due_date,
