@@ -62,18 +62,10 @@
             "Content-Type": "application/json"
         };
 
-        async function loadAdminData() {
-            const userRes = await fetch(`${apiBase}/user/me`, { headers });
-            const user = await userRes.json();
-            document.getElementById("plan").innerText = user.subscription_plan;
-            document.getElementById("usage").innerText = user.monthly_usage;
-            document.getElementById("limit").innerText = user.usage_limit;
-            fetchClients();
-        }
 
         async function fetchClients() {
             try {
-                const res = await fetch(`/api/v1/admin/clients`, { headers }); // Placeholder
+                const res = await fetch(`/api/v1/admin/clients`, { headers });
                 if (!res.ok) throw new Error("Failed to fetch clients");
                 const clients = await res.json();
 
@@ -167,8 +159,8 @@ async function loadOrganizationUsage() {
       document.getElementById("usage-month").innerText = "Error";
       document.getElementById("usage-count").innerText = "-";
     }
-  }
-        loadAdminData();
+  } 
+        fetchClients()
         loadOrganizationUsage();
     </script>
 </body>
