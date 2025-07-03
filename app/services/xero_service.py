@@ -2,17 +2,18 @@ import base64
 import datetime
 from functools import wraps
 from typing import Dict
+from uuid import UUID
+from sqlalchemy.orm import selectinload
 
 import httpx
 import requests
-from fastapi import HTTPException, Request
+from fastapi import HTTPException
 from loguru import logger
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.future import select
 
 from app.config import settings
-from app.core.dependencies import get_current_user
-from app.models.db_models import InvoiceData, Token, User
+from app.models.db_models import InvoiceData, Tenant, Token, User
 
 
 async def get_access_token(code: str):
@@ -72,19 +73,27 @@ def token_required():
         async def wrapper(*args, **kwargs):
             db: AsyncSession = kwargs.get("db")
             current_user: User = kwargs.get("current_user")
+            client_id: UUID = kwargs.get("client_id")
 
-            if db is None or current_user is None:
-                error_msg = f"Missing dependencies: db={db is None}, current_user={current_user is None}"
-                logger.error(f"{error_msg}")
+            if db is None or current_user is None or client_id is None:
+                error_msg = f"Missing dependencies: db={db is None}, current_user={current_user is None}, client_id={client_id is None}"
+                logger.error(error_msg)
                 raise HTTPException(500, detail=error_msg)
 
-            result = await db.execute(
-                select(Token).where(Token.user_id == current_user.id).order_by(Token.obtained_at.desc())
+            stmt = (
+                select(Token)
+                .join(Token.tenants)
+                .join(Tenant.client)
+                .options(selectinload(Token.tenants).selectinload(Tenant.client))
+                .where(Tenant.client_id == client_id)
+                .order_by(Token.obtained_at.desc())
             )
+
+            result = await db.execute(stmt)
             token_obj = result.scalars().first()
 
             if not token_obj:
-                raise HTTPException(401, detail="No access token found")
+                raise HTTPException(401, detail="No Xero access token found for this client")
 
             now = datetime.datetime.now(datetime.timezone.utc)
             if now >= token_obj.expires_at:
@@ -97,12 +106,8 @@ def token_required():
                 token_obj.obtained_at = now
 
                 await db.commit()
-                access_token = token_obj.access_token
-            else:
-                access_token = token_obj.access_token
 
-            kwargs["access_token"] = access_token
-
+            kwargs["access_token"] = token_obj.access_token
             return await func(*args, **kwargs)
 
         return wrapper
@@ -151,7 +156,7 @@ def to_xero_invoice_from_db(invoice: InvoiceData) -> Dict:
 
 
 @token_required()
-async def create_invoice(invoice_data, xero_tenant_id, access_token, db, current_user):
+async def create_invoice(invoice_data, xero_tenant_id, access_token, db, current_user, client_id):
     xero_invoice = to_xero_invoice_from_db(invoice_data)
     logger.info("invoice ready")
     url = "https://api.xero.com/api.xro/2.0/Invoices"
