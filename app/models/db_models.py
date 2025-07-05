@@ -19,6 +19,7 @@ class InvoiceStatus(enum.Enum):
 class UserRole(enum.Enum):
     ADMIN = "admin"
     MEMBER = "member"
+    CLIENT_USER = "client_user"
 
 
 class UsageEventType(str, enum.Enum):
@@ -52,8 +53,10 @@ class User(Base):
     subscription_plan = Column(String(50), default="Free")
     monthly_usage = Column(Integer, default=0, nullable=False)
     organization_id = Column(UUID(as_uuid=True), ForeignKey("organizations.id"), nullable=True)
+    client_id = Column(UUID(as_uuid=True), ForeignKey("client.id"), nullable=True)
     role = Column(Enum(UserRole), default=UserRole.MEMBER, nullable=False)
 
+    client = relationship("Client", back_populates="user")
     organization = relationship("Organization", back_populates="users")
 
 
@@ -65,6 +68,7 @@ class Client(Base):
     name = Column(String(255), nullable=False)
     created_at = Column(DateTime(timezone=True), default=datetime.datetime.now(datetime.timezone.utc))
 
+    user = relationship("User", back_populates="client")
     organization = relationship("Organization", back_populates="client")
     uploads = relationship("UploadedFile", back_populates="client", cascade="all, delete")
     tenant = relationship("Tenant", uselist=False, back_populates="client", cascade="all, delete-orphan")
