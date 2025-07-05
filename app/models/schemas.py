@@ -32,10 +32,6 @@ class InvoiceCorrectionRequest(BaseModel):
     items: Optional[List[InvoiceLineItemCorrection]]
 
 
-class SyncRequest(BaseModel):
-    client_id: str
-
-
 class RegisterOrgRequest(BaseModel):
     org_name: str
     email: EmailStr
