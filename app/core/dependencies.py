@@ -1,4 +1,5 @@
-from fastapi import Depends, HTTPException, status
+from uuid import UUID
+from fastapi import Depends, HTTPException, Query, Request, status
 from fastapi.security import OAuth2PasswordBearer
 from jose import jwt, JWTError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -26,6 +27,11 @@ async def get_current_user(token: str = Depends(oauth2_scheme), db: AsyncSession
     user = result.scalar_one_or_none()
     if user is None:
         raise credentials_exception
+
+    # Sanity check for client users
+    if user.role == UserRole.CLIENT_USER and not user.client_id:
+        raise HTTPException(status_code=400, detail="Client user missing client association.")
+
     return user
 
 
@@ -33,3 +39,24 @@ async def get_admin_user(current_user: User = Depends(get_current_user)):
     if current_user.role != UserRole.ADMIN:
         raise HTTPException(status_code=403, detail="Admin access required")
     return current_user
+
+
+async def validate_client_access(
+    request: Request,
+    user: User = Depends(get_current_user),
+) -> UUID:
+    form = await request.form() if request.method in ["POST", "PUT"] else {}
+    query = dict(request.query_params)
+    client_id = form.get("client_id") or query.get("client_id")
+    if not client_id:
+        raise HTTPException(status_code=400, detail="client_id missing")
+
+    try:
+        client_id = UUID(client_id)
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Invalid client_id")
+
+    if user.role == UserRole.CLIENT_USER and user.client_id != client_id:
+        raise HTTPException(status_code=403, detail="Access denied")
+
+    return client_id
