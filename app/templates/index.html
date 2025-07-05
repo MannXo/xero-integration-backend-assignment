@@ -195,7 +195,7 @@ async function updateClientContext() {
 }
 
 async function updateXeroStatus() {
-    const res = await fetch(`${apiBase}/xero/status/${currentClientId}`, {
+    const res = await fetch(`${apiBase}/xero/status?client_id=${currentClientId}`, {
         headers: { Authorization: `Bearer ${localStorage.getItem("token")}` }
     });
     const { connected } = await res.json();
@@ -311,6 +311,8 @@ function goToCorrection() {
 
 document.getElementById("client-select").addEventListener("change", () => {
     selectedClientId = document.getElementById("client-select").value;
+    url.searchParams.set('client_id', selectedClientId);
+    window.history.replaceState(null, '', url);
     updateXeroStatus();
     fetchFiles();
 });

@@ -102,6 +102,8 @@
   </div>
 
   <script>
+    const urlParams = new URLSearchParams(window.location.search);
+    const clientId = urlParams.get('client_id');
     let invoices = [];
     let currentIndex = 0;
     let currentPreviewUrl = null; // Track current preview URL for cleanup
@@ -122,8 +124,6 @@
     }
 
     async function fetchInvoices() {
-      const urlParams = new URLSearchParams(window.location.search);
-      const clientId = urlParams.get('client_id');
         if (!clientId) {
     alert("Client ID missing from URL.");
     return;
@@ -215,7 +215,7 @@
       };
 
       try {
-        const response = await fetch(`/api/v1/invoice/${invoice.id}/corrections`, {
+        const response = await fetch(`/api/v1/invoice/${invoice.id}/corrections?client_id=${clientId}`, {
           method: 'PATCH',
           headers: {
             'Authorization': `Bearer ${localStorage.getItem('token')}`,
@@ -245,7 +245,7 @@ async function publishInvoice() {
   if (!confirm("Are you sure you want to publish this invoice to Xero?")) return;
 
   try {
-    const response = await fetch(`/api/v1/invoice/${invoice.uploaded_file_id}/publish`, {
+    const response = await fetch(`/api/v1/xero/${invoice.uploaded_file_id}/publish?client_id=${clientId}`, {
       method: 'POST',
       headers: {
         'Authorization': `Bearer ${localStorage.getItem('token')}`,
@@ -282,14 +282,14 @@ async function publishInvoice() {
       console.log(`Loading preview for fileId: ${fileId}`);
 
       try {
-        const metaResp = await fetch(`/api/v1/files/${fileId}/metadata`, {
+        const metaResp = await fetch(`/api/v1/files/${fileId}/metadata?client_id=${clientId}`, {
           headers: { 'Authorization': `Bearer ${localStorage.getItem('token')}` }
         });
         if (!metaResp.ok) throw new Error(`Failed to get metadata: ${metaResp.status}`);
         const meta = await metaResp.json();
         console.log("Metadata:", meta);
 
-        const downloadResp = await fetch(`/api/v1/files/${fileId}/download`, {
+        const downloadResp = await fetch(`/api/v1/files/${fileId}/download?client_id=${clientId}`, {
           headers: { 'Authorization': `Bearer ${localStorage.getItem('token')}` }
         });
         if (!downloadResp.ok) throw new Error(`Failed to download file: ${downloadResp.status}`);
