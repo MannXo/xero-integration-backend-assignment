@@ -102,14 +102,24 @@ async def xero_callback(
 
         tenants_to_add = []
         for conn in connections:
-            tenant = Tenant(
-                token_id=token_to_use.id,
-                client_id=client.id,
-                tenant_id=conn["tenantId"],
-                tenant_type=conn["tenantType"],
-                tenant_name=conn["tenantName"],
-            )
-            tenants_to_add.append(tenant)
+            existing_tenant_stmt = select(Tenant).where(Tenant.tenant_id == conn["tenantId"])
+            result = await db.execute(existing_tenant_stmt)
+            existing = result.scalars().first()
+
+            if existing:
+                # Update existing tenant with new token
+                existing.token_id = token_to_use.id
+                existing.tenant_type = conn["tenantType"]
+                existing.tenant_name = conn["tenantName"]
+            else:
+                tenant = Tenant(
+                    token_id=token_to_use.id,
+                    client_id=client.id,
+                    tenant_id=conn["tenantId"],
+                    tenant_type=conn["tenantType"],
+                    tenant_name=conn["tenantName"],
+                )
+                tenants_to_add.append(tenant)
 
         db.add_all(tenants_to_add)
 
