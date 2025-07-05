@@ -8,7 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.future import select
 from sqlalchemy.orm import selectinload
 
-from app.core.dependencies import get_current_user
+from app.core.dependencies import get_current_user, validate_client_access
 from app.core.session import get_db
 from app.models.db_models import InvoiceData, InvoiceStatus, UploadedFile, User
 from app.models.schemas import InvoiceCorrectionRequest, InvoiceResponse
@@ -21,6 +21,7 @@ router = APIRouter(tags=["Invoice"])
 async def correct_invoice(
     invoice_id: str,
     payload: InvoiceCorrectionRequest,
+    client_id: UUID = Depends(validate_client_access),
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
@@ -39,7 +40,7 @@ async def correct_invoice(
 
 @router.get("/review-invoices", response_model=List[InvoiceResponse])
 async def get_invoices(
-    client_id: UUID = Query(...),
+    client_id: UUID = Depends(validate_client_access),
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):

@@ -11,7 +11,7 @@ from sqlalchemy.future import select
 from starlette.status import HTTP_404_NOT_FOUND
 
 from app.config import settings
-from app.core.dependencies import get_current_user
+from app.core.dependencies import get_current_user, validate_client_access
 from app.core.session import get_db
 from app.models.db_models import InvoiceStatus, UploadedFile, UsageEventType, User
 from app.models.schemas import FileListItem, UploadFilesResponse
@@ -33,7 +33,7 @@ ALLOWED_TYPES = {"application/pdf": ".pdf", "image/jpeg": ".jpg", "image/png": "
 @router.post("/upload", response_model=UploadFilesResponse)
 async def upload_files(
     files: List[UploadFile] = File(...),
-    client_id: UUID = Form(...),
+    client_id: UUID = Depends(validate_client_access),
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
@@ -90,7 +90,7 @@ async def upload_files(
 
 @router.get("/list_files", response_model=List[FileListItem])
 async def list_files(
-    client_id: UUID = Query(...),
+    client_id: UUID = Depends(validate_client_access),
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
@@ -117,6 +117,7 @@ async def list_files(
 @router.get("/{file_id}/download")
 async def download_file(
     file_id: UUID,
+    client_id: UUID = Depends(validate_client_access),
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
@@ -143,6 +144,7 @@ async def download_file(
 @router.delete("/delete/{file_id}")
 async def delete_file(
     file_id: UUID,
+    client_id: UUID = Depends(validate_client_access),
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
@@ -165,6 +167,7 @@ async def delete_file(
 @router.get("/{file_id}/preview")
 async def preview_file(
     file_id: UUID,
+    client_id: UUID = Depends(validate_client_access),
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
@@ -185,6 +188,7 @@ async def preview_file(
 @router.get("/{file_id}/metadata")
 async def get_file_metadata(
     file_id: UUID,
+    client_id: UUID = Depends(validate_client_access),
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
@@ -203,6 +207,7 @@ async def get_file_metadata(
 @router.get("/{file_id}/presigned-url")
 async def get_presigned_url(
     file_id: UUID,
+    client_id: UUID = Depends(validate_client_access),
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):

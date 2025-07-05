@@ -2,9 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from app.models.schemas import UsageResponse, UserProfileResponse
 
 from app.core.dependencies import get_current_user
-from app.core.session import get_db
 from app.models.db_models import User
-from sqlalchemy.ext.asyncio import AsyncSession
 
 router = APIRouter(tags=["User"])
 
@@ -38,5 +36,6 @@ async def get_current_user_info(
         monthly_usage=current_user.monthly_usage,
         organization_id=current_user.organization_id,
         role=current_user.role,
+        client_id=current_user.client_id,
         created_at=current_user.created_at,
     )

@@ -12,7 +12,7 @@ from sqlalchemy.orm import selectinload
 from starlette.requests import Request
 
 from app.config import settings
-from app.core.dependencies import get_current_user
+from app.core.dependencies import get_current_user, validate_client_access
 from app.core.session import get_db
 from app.models.db_models import (
     Client,
@@ -24,7 +24,7 @@ from app.models.db_models import (
     UsageEventType,
     User,
 )
-from app.models.schemas import SyncRequest, TenantResponse, XeroAuthResponse
+from app.models.schemas import XeroAuthResponse
 from app.services.usage_logger import log_usage_event
 from app.services.xero_service import create_invoice, get_access_token, get_connections
 
@@ -33,7 +33,7 @@ router = APIRouter(tags=["Xero"])
 
 @router.get("/auth", response_model=XeroAuthResponse)
 async def authorize_xero(
-    client_id: UUID = Query(...),
+    client_id: UUID = Depends(validate_client_access),
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
@@ -133,13 +133,12 @@ async def xero_callback(
 
 @router.post("/sync")
 async def sync_invoices(
-    sync_request: SyncRequest,
+    client_id: UUID = Depends(validate_client_access),
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
     """Manually trigger syncing of processed invoices to a connected Xero tenant."""
-    logger.info(f"Received sync request: {sync_request.dict()}")
-    client_id = sync_request.client_id
+    logger.info(f"Received sync request for client: {client_id}")
     tenant_stmt = select(Tenant).where(Tenant.client_id == client_id)
     tenant_result = await db.execute(tenant_stmt)
     tenant = tenant_result.scalars().first()
@@ -220,6 +219,7 @@ async def sync_invoices(
 @router.post("/{file_id}/publish")
 async def publish_invoice_to_xero(
     file_id: UUID,
+    client_id: UUID = Depends(validate_client_access),
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
@@ -268,16 +268,15 @@ async def publish_invoice_to_xero(
             logger.error(f"Failed to publish invoice: {resp}")
             raise HTTPException(status_code=status_code, detail="Failed to sync invoice with Xero")
 
-    except Exception as e:
-        logger.error(f"Error publishing invoice for file {file_id}: {e}")
+    except Exception as error:
+        logger.error(f"Error publishing invoice for file {file_id}: {error}")
         await db.rollback()
         raise HTTPException(status_code=500, detail="Internal server error")
 
 
-
-@router.get("/status/{client_id}")
+@router.get("/status")
 async def get_xero_connection_status(
-    client_id: UUID,
+    client_id: UUID = Depends(validate_client_access),
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
