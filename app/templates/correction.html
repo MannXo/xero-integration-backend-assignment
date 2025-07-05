@@ -235,9 +235,36 @@
       }
     }
 
-    async function publishInvoice() {
-      alert('Publish functionality coming soon!');
+async function publishInvoice() {
+  const invoice = invoices[currentIndex];
+  if (!invoice || !invoice.uploaded_file_id) {
+    alert("Invoice data missing or invalid.");
+    return;
+  }
+
+  if (!confirm("Are you sure you want to publish this invoice to Xero?")) return;
+
+  try {
+    const response = await fetch(`/api/v1/invoice/${invoice.uploaded_file_id}/publish`, {
+      method: 'POST',
+      headers: {
+        'Authorization': `Bearer ${localStorage.getItem('token')}`,
+      },
+    });
+
+    if (!response.ok) {
+      const error = await response.json();
+      throw new Error(error.detail || "Failed to publish invoice.");
     }
+
+    alert("Invoice published successfully.");
+    await fetchInvoices(); // Refresh list in case status changed
+  } catch (error) {
+    console.error("Error publishing invoice:", error);
+    alert(`Failed to publish invoice: ${error.message}`);
+  }
+}
+
 
     async function loadPreview(fileId) {
       const pdfPreview = document.getElementById("pdfPreview");

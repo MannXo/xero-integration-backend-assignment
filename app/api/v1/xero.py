@@ -217,6 +217,64 @@ async def sync_invoices(
     return RedirectResponse("/", status_code=303)
 
 
+@router.post("/{file_id}/publish")
+async def publish_invoice_to_xero(
+    file_id: UUID,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Publish a single processed invoice to Xero."""
+    try:
+        uploaded_file = await db.get(UploadedFile, file_id)
+
+        if not uploaded_file or uploaded_file.status != InvoiceStatus.READY:
+            raise HTTPException(status_code=400, detail="Invoice not ready or doesn't exist")
+
+        tenant_stmt = select(Tenant).where(Tenant.client_id == uploaded_file.client_id)
+        tenant_result = await db.execute(tenant_stmt)
+        tenant = tenant_result.scalars().first()
+
+        if not tenant:
+            raise HTTPException(status_code=403, detail="Unauthorized tenant access")
+
+        token_stmt = select(Token).where(Token.id == tenant.token_id).order_by(Token.obtained_at.desc())
+        token_result = await db.execute(token_stmt)
+        token = token_result.scalars().first()
+
+        if not token:
+            raise HTTPException(status_code=400, detail="Client is not connected to Xero")
+
+        invoice_stmt = (
+            select(InvoiceData)
+            .where(InvoiceData.uploaded_file_id == file_id)
+            .options(selectinload(InvoiceData.items))
+        )
+        invoice_result = await db.execute(invoice_stmt)
+        invoice = invoice_result.scalars().first()
+
+        if not invoice:
+            raise HTTPException(status_code=404, detail="No invoice data found for file")
+
+        logger.info(f"Publishing invoice from file {uploaded_file.filename} to Xero")
+        status_code, resp = await create_invoice(
+            invoice, tenant.tenant_id, db=db, current_user=current_user, client_id=uploaded_file.client_id
+        )
+
+        if 200 <= status_code < 300:
+            uploaded_file.status = InvoiceStatus.PUBLISHED
+            await db.commit()
+            return {"message": "Invoice published successfully"}
+        else:
+            logger.error(f"Failed to publish invoice: {resp}")
+            raise HTTPException(status_code=status_code, detail="Failed to sync invoice with Xero")
+
+    except Exception as e:
+        logger.error(f"Error publishing invoice for file {file_id}: {e}")
+        await db.rollback()
+        raise HTTPException(status_code=500, detail="Internal server error")
+
+
+
 @router.get("/status/{client_id}")
 async def get_xero_connection_status(
     client_id: UUID,
