@@ -16,6 +16,7 @@ from app.core.dependencies import get_current_user, validate_client_access
 from app.core.session import get_db
 from app.models.db_models import (
     Client,
+    ExpenseAccount,
     InvoiceData,
     InvoiceStatus,
     Tenant,
@@ -26,7 +27,12 @@ from app.models.db_models import (
 )
 from app.models.schemas import XeroAuthResponse
 from app.services.usage_logger import log_usage_event
-from app.services.xero_service import create_invoice, get_access_token, get_connections
+from app.services.xero_service import (
+    create_invoice,
+    get_access_token,
+    get_connections,
+    get_expense_accounts_from_xero,
+)
 
 router = APIRouter(tags=["Xero"])
 
@@ -298,3 +304,53 @@ async def get_xero_connection_status(
     tenant = tenant_result.scalars().first()
 
     return {"connected": tenant is not None}
+
+
+@router.post("/import-expense-accounts", response_model=dict)
+async def import_expense_accounts(
+    client_id: UUID = Depends(validate_client_access),
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Import expense accounts from Xero for the given client."""
+
+    logger.info(f"Received Import Expense Accounts request for client: {client_id}")
+
+    tenant_stmt = select(Tenant).where(Tenant.client_id == client_id)
+    tenant_result = await db.execute(tenant_stmt)
+    tenant: Tenant = tenant_result.scalars().first()
+
+    if not tenant or not tenant.tenant_id:
+        raise HTTPException(status_code=400, detail="Client not connected to Xero")
+    accounts = await get_expense_accounts_from_xero(
+        xero_tenant_id=tenant.tenant_id, db=db, client_id=client_id, current_user=current_user
+    )
+
+    if not accounts:
+        raise HTTPException(status_code=404, detail="No expense accounts found in Xero")
+
+    new_accounts = 0
+    for acc in accounts:
+        exists = await db.execute(
+            select(ExpenseAccount).where(
+                ExpenseAccount.client_id == client_id, ExpenseAccount.code == acc["code"]
+            )
+        )
+        if exists.scalar_one_or_none():
+            continue
+
+        db.add(
+            ExpenseAccount(
+                code=acc["code"],
+                name=acc["name"],
+                description=acc["description"],
+                status=acc["status"],
+                xero_account_id=acc["xero_account_id"],
+                tax_type=acc["tax_type"],
+                client_id=client_id,
+            )
+        )
+        new_accounts += 1
+
+    await db.commit()
+    return {"imported": new_accounts}
