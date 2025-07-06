@@ -174,3 +174,45 @@ async def create_invoice(invoice_data, xero_tenant_id, access_token, db, current
             logger.warning("[XERO] Access token revoked by user")
             raise HTTPException(401, detail="XERO_AUTH_REVOKED")
     return response.status_code, response.json()
+
+
+@token_required()
+async def get_expense_accounts_from_xero(xero_tenant_id, access_token, db, current_user, client_id):
+    url = "https://api.xero.com/api.xro/2.0/Accounts?where=Type%3D%3D%22EXPENSE%22"
+    headers = {
+        "Authorization": f"Bearer {access_token}",
+        "Xero-tenant-id": xero_tenant_id,
+        "Accept": "application/json",
+        "Content-Type": "application/json",
+    }
+
+    response = requests.get(url, headers=headers)
+    logger.info(f"[XERO] Accounts response: {response.status_code}")
+
+    if response.status_code == 401:
+        if "invalid_grant" in response.text or "Unauthorized" in response.text:
+            logger.warning("[XERO] Access token revoked by user")
+            raise HTTPException(status_code=401, detail="XERO_AUTH_REVOKED")
+
+    if not response.ok:
+        logger.error(f"[XERO] Failed to fetch accounts: {response.text}")
+        raise HTTPException(status_code=500, detail="Failed to fetch accounts from Xero")
+
+    data: Dict = response.json()
+    accounts = data.get("Accounts", [])
+
+    expense_accounts = [
+        {
+            "code": acc["Code"],
+            "name": acc["Name"],
+            "description": acc["Description"],
+            "status": acc["Status"],
+            "xero_account_id": acc["AccountID"],
+            "tax_type": acc["TaxType"],
+        }
+        for acc in accounts
+        if acc.get("Description")
+    ]
+
+    logger.info(f"[XERO] Fetched {len(expense_accounts)} expense accounts")
+    return expense_accounts
