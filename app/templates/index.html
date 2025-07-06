@@ -22,6 +22,16 @@
         <h2>Welcome, <span id="user-email"></span></h2>
         <select id="client-select"></select>
         <span id="xero-status" style="margin-left: 1em; font-weight: bold;"></span>
+        <button id="xero-auth-btn">Connect Xero</button>
+        
+        <div class="flex items-center space-x-4 mt-2">
+  <span id="expensesStatus" class="text-sm text-yellow-700">⚠️ Not Imported</span>
+    <button id="importExpenses" onclick="importExpenses()" class="bg-purple-600 text-white px-3 py-1 rounded">
+    Import Expenses Accounts from Xero
+  </button>
+
+</div>
+
 
         <hr>
         <hr>
@@ -30,7 +40,7 @@
             <button onclick="goToAdmin()" class="...">Go to Admin Panel</button>
         </div>
 
-        <button id="xero-auth-btn">Connect Xero</button>
+        
 
         <h3>Upload Files</h3>
         <form id="upload-form" enctype="multipart/form-data">
@@ -308,6 +318,31 @@ function goToCorrection() {
     // Redirect to correction page with client ID
     window.location.href = `/correction?client_id=${clientId}`;
 }
+
+async function importExpenses() {
+
+    const clientId = document.getElementById("client-select").value;
+    if (!clientId) {
+      alert("Client ID missing.");
+      return;
+    }
+    const res = await fetch(`${apiBase}/xero/import-expense-accounts?client_id=${clientId}`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${localStorage.getItem("token")}`,
+      },
+    });
+
+    if (res.ok) {
+      alert("Expense accounts imported successfully.");
+      document.getElementById("expensesStatus").textContent = "✅ Expenses Imported";
+      document.getElementById("expensesStatus").classList.remove("text-yellow-700");
+      document.getElementById("expensesStatus").classList.add("text-green-700");
+    } else {
+      const error = await res.json();
+      alert("Failed: " + (error.detail || "Unknown error"));
+    }
+  }
 
 document.getElementById("client-select").addEventListener("change", () => {
     selectedClientId = document.getElementById("client-select").value;
