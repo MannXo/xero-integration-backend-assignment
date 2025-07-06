@@ -30,3 +30,5 @@ echo "Deployment finished."
 echo "Running Alembic migrations..."
 docker exec -it fastapi-app alembic upgrade head
 
+echo "Seeding base expense accounts..."
+docker exec -i fastapi-app python3 -m app.database.load_base_expense_accounts
