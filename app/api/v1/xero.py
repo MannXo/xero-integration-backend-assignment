@@ -361,3 +361,19 @@ async def import_expense_accounts(
 
     await db.commit()
     return {"imported": new_accounts}
+
+
+@router.delete("/expense-accounts")
+async def delete_expense_accounts(
+    client_id: UUID = Depends(validate_client_access),
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Delete all expense accounts for the given client, except default accounts."""
+
+    stmt = delete(ExpenseAccount).where(ExpenseAccount.client_id == client_id)
+    await db.execute(stmt)
+    await db.commit()
+    logger.info(f"Deleted all expense accounts for client {client_id}")
+
+    return {"detail": "Expense accounts deleted for client"}

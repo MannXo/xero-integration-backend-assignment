@@ -30,6 +30,10 @@
     Import Expenses Accounts from Xero
   </button>
 
+  <button id="deleteExpenses" onclick="deleteExpenses()" class="bg-red-500 text-white px-4 py-2 rounded">
+  Delete Imported Expenses
+</button>
+
 </div>
 
 
@@ -353,6 +357,35 @@ async function importExpenses() {
       alert("Failed: " + (error.detail || "Unknown error"));
     }
   }
+
+async function deleteExpenses() {
+  const clientId = document.getElementById("client-select").value;
+  if (!clientId) {
+    alert("Client ID missing.");
+    return;
+  }
+
+  const confirmDelete = confirm("Are you sure you want to delete all imported expense accounts for this client?");
+  if (!confirmDelete) return;
+
+  const res = await fetch(`${apiBase}/xero/expense-accounts?client_id=${clientId}`, {
+    method: "DELETE",
+    headers: {
+      Authorization: `Bearer ${localStorage.getItem("token")}`,
+    },
+  });
+
+  if (res.ok) {
+    alert("Imported expense accounts deleted.");
+    document.getElementById("expensesStatus").textContent = "⚠️ Not Imported";
+    document.getElementById("expensesStatus").classList.remove("text-green-700");
+    document.getElementById("expensesStatus").classList.add("text-yellow-700");
+  } else {
+    const error = await res.json();
+    alert("Delete failed: " + (error.detail || "Unknown error"));
+  }
+}
+
 
 document.getElementById("client-select").addEventListener("change", () => {
     selectedClientId = document.getElementById("client-select").value;
