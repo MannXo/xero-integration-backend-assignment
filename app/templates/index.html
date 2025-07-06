@@ -23,7 +23,7 @@
         <select id="client-select"></select>
         <span id="xero-status" style="margin-left: 1em; font-weight: bold;"></span>
         <button id="xero-auth-btn">Connect Xero</button>
-        
+
         <div class="flex items-center space-x-4 mt-2">
   <span id="expensesStatus" class="text-sm text-yellow-700">⚠️ Not Imported</span>
     <button id="importExpenses" onclick="importExpenses()" class="bg-purple-600 text-white px-3 py-1 rounded">
@@ -208,8 +208,18 @@ async function updateXeroStatus() {
     const res = await fetch(`${apiBase}/xero/status?client_id=${currentClientId}`, {
         headers: { Authorization: `Bearer ${localStorage.getItem("token")}` }
     });
-    const { connected } = await res.json();
+    const { connected, expense_accounts_imported } = await res.json();
     document.getElementById("xero-status").innerText = connected ? "Connected to Xero ✅" : "Not Connected ❌";
+    const statusEl = document.getElementById("expensesStatus");
+    if (expense_accounts_imported) {
+        statusEl.textContent = "✅ Expenses Imported";
+        statusEl.classList.remove("text-yellow-700");
+        statusEl.classList.add("text-green-700");
+    } else {
+        statusEl.textContent = "⚠️ Not Imported";
+        statusEl.classList.remove("text-green-700");
+        statusEl.classList.add("text-yellow-700");
+    }
 }
 
 

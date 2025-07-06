@@ -301,9 +301,16 @@ async def get_xero_connection_status(
         .order_by(Token.obtained_at.desc())
     )
     tenant_result = await db.execute(tenant_stmt)
-    tenant = tenant_result.scalars().first()
+    connected = bool(tenant_result.scalars().first())
 
-    return {"connected": tenant is not None}
+    stmt = select(ExpenseAccount).where(ExpenseAccount.client_id == client_id)
+    result = await db.execute(stmt)
+    imported = bool(result.scalars().first())
+
+    return {
+        "connected": connected,
+        "expense_accounts_imported": imported,
+    }
 
 
 @router.post("/import-expense-accounts", response_model=dict)
