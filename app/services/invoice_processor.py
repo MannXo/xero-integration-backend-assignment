@@ -5,16 +5,25 @@ import re
 from io import BytesIO
 from pathlib import Path
 from typing import List
+from uuid import UUID
 
 import pandas as pd
 from loguru import logger
 from openai import OpenAI
 from pdf2image import convert_from_bytes
 from PIL import Image
+from sqlalchemy.future import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
-from app.models.db_models import InvoiceData, InvoiceLineItem, InvoiceStatus, UploadedFile, User
+from app.models.db_models import (
+    ExpenseAccount,
+    InvoiceData,
+    InvoiceLineItem,
+    InvoiceStatus,
+    UploadedFile,
+    User,
+)
 from app.services.minio_client import get_file_from_minio, upload_file_to_minio
 
 
@@ -81,10 +90,21 @@ def extract_invoice_data(encoded_images: List[str]):
         raise ValueError("Invalid API response format") from e
 
 
-def load_coa(csv_path: str = settings.base_coa_path) -> str:
-    """Reads the COA CSV file and formats it into a structured text prompt."""
-    coa = pd.read_csv(csv_path)
-    return "\n".join([f"{row['Code']} - {row['Name']}: {row['Description']}" for _, row in coa.iterrows()])
+async def load_coa_from_db(db: AsyncSession, client_id: UUID) -> str:
+    """Fetch COA from DB for the given client or fallback to default base."""
+
+    stmt = select(ExpenseAccount).where(ExpenseAccount.client_id == client_id)
+    result = await db.execute(stmt)
+    rows = result.scalars().all()
+    logger.debug(f"✅ Fetched {len(rows)} rows for client {client_id}")
+
+    # Fallback to base if client-specific accounts not found
+    if not rows:
+        stmt = select(ExpenseAccount).where(ExpenseAccount.is_default == True)
+        result = await db.execute(stmt)
+        rows = result.scalars().all()
+
+    return "\n".join([f"{row.code} - {row.name}: {row.description}" for row in rows])
 
 
 def generate_coa_prompt(invoice_data: dict, coa_prompt: str) -> str:
@@ -174,9 +194,9 @@ def preprocess_input_file(file_bytes: bytes, file_name: str) -> List[str]:
     raise ValueError("Unsupported file format.")
 
 
-def categorize_invoice(invoice_data: dict, coa_csv_path: str = settings.base_coa_path) -> dict:
+async def categorize_invoice(invoice_data: dict, client_id: UUID, db: AsyncSession) -> dict:
     """Takes extracted invoice data, gets COA categories, and updates the invoice dict."""
-    coa_text = load_coa(coa_csv_path)
+    coa_text = await load_coa_from_db(db, client_id)
     prompt = generate_coa_prompt(invoice_data, coa_text)
     categorization = get_categorization(prompt)
 
@@ -189,7 +209,7 @@ async def process_selected_files(file: UploadedFile, db: AsyncSession, user: Use
         encoded_imgs = preprocess_input_file(content, file.filename)
         extracted_data = extract_invoice_data(encoded_imgs)
 
-        result = categorize_invoice(extracted_data)
+        result = await categorize_invoice(extracted_data, file.client_id, db)
 
         raw_json_bytes = json.dumps(result).encode("utf-8")
         minio_key = f"raw-output/{file.id}.json"
