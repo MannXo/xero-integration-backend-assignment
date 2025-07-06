@@ -72,6 +72,7 @@ class Client(Base):
     organization = relationship("Organization", back_populates="client")
     uploads = relationship("UploadedFile", back_populates="client", cascade="all, delete")
     tenant = relationship("Tenant", uselist=False, back_populates="client", cascade="all, delete-orphan")
+    expense_accounts = relationship("ExpenseAccount", back_populates="client", cascade="all, delete-orphan")
 
 
 class Token(Base):
@@ -209,3 +210,25 @@ class MonthlyUsageView(Base):
     organization_id = Column(UUID(as_uuid=True), primary_key=True)
     month = Column(DateTime(timezone=True), primary_key=True)
     event_count = Column(Integer)
+
+
+class ExpenseAccount(Base):
+    __tablename__ = "expense_accounts"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid_lib.uuid4)
+    client_id = Column(UUID(as_uuid=True), ForeignKey("client.id"), nullable=True)
+    xero_account_id = Column(String, nullable=True)
+    code = Column(String(10), nullable=False)
+    name = Column(String(150), nullable=False)
+    description = Column(String(255), nullable=False)
+    type = Column(String(50), nullable=False, default="EXPENSE")
+    status = Column(String(50), nullable=False)
+    tax_type = Column(String(50), nullable=True)
+    is_default = Column(Boolean, default=False)
+    updated_at = Column(
+        DateTime(timezone=True),
+        default=datetime.datetime.now(datetime.timezone.utc),
+        onupdate=datetime.datetime.now(datetime.timezone.utc),
+    )
+
+    client = relationship("Client", back_populates="expense_accounts")
