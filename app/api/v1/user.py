@@ -1,8 +1,14 @@
+from typing import List
+from uuid import UUID
+
 from fastapi import APIRouter, Depends, HTTPException
-from app.models.schemas import UsageResponse, UserProfileResponse
+from sqlalchemy.future import select
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.dependencies import get_current_user
-from app.models.db_models import User
+from app.core.session import get_db
+from app.models.db_models import Client, User, UserRole
+from app.models.schemas import UsageResponse, UserProfileResponse
 
 router = APIRouter(tags=["User"])
 
@@ -39,3 +45,43 @@ async def get_current_user_info(
         client_id=current_user.client_id,
         created_at=current_user.created_at,
     )
+
+
+@router.get("/org/users", response_model=List[UserProfileResponse])
+async def list_org_users(
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    if current_user.role not in [UserRole.ADMIN, UserRole.MEMBER]:
+        raise HTTPException(status_code=403, detail="Access denied")
+
+    stmt = select(User).where(User.organization_id == current_user.organization_id)
+    result = await db.execute(stmt)
+    users = result.scalars().all()
+
+    return users
+
+
+@router.get("/client/{client_id}/users", response_model=List[UserProfileResponse])
+async def list_client_users(
+    client_id: UUID,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    # Only org admins can access this
+    if current_user.role not in [UserRole.ADMIN, UserRole.MEMBER]:
+        raise HTTPException(status_code=403, detail="Access denied")
+
+    client_stmt = select(Client).where(Client.id == client_id)
+    client_result = await db.execute(client_stmt)
+    client = client_result.scalar_one_or_none()
+    if not client:
+        raise HTTPException(status_code=404, detail="Client not found")
+    if client.organization_id != current_user.organization_id:
+        raise HTTPException(status_code=403, detail="Access denied")
+
+    stmt = select(User).where(User.client_id == client_id)
+    result = await db.execute(stmt)
+    users = result.scalars().all()
+
+    return users
