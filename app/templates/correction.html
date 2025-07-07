@@ -104,6 +104,16 @@
   <script>
     const urlParams = new URLSearchParams(window.location.search);
     const clientId = urlParams.get('client_id');
+        if (!localStorage.getItem("token")) {
+        alert("You must be logged in.");
+        window.location.href = "/login";
+    }
+
+    const headers = {
+        Authorization: `Bearer ${localStorage.getItem("token")}`,
+        "Content-Type": "application/json"
+    };
+    
     let invoices = [];
     let currentIndex = 0;
     let currentPreviewUrl = null; // Track current preview URL for cleanup
