@@ -2,21 +2,11 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <title>XeroSync Invoices</title>
+    <title>Xero Integration</title>
     <link rel="stylesheet" href="/static/css/style.css">
 </head>
 <body>
-    <h1>XeroSync Invoices</h1>
-
-    <div id="login-section">
-        <h2>Login</h2>
-        <form id="login-form">
-            <label>Email: <input type="text" id="email" required></label><br>
-            <label>Password: <input type="password" id="password" required></label><br>
-            <button type="submit">Login</button>
-        </form>
-        <p id="login-error" style="color:red;"></p>
-    </div>
+    <h1>Xero Integration</h1>
 
     <div id="main-section" style="display:none;">
         <h2>Welcome, <span id="user-email"></span></h2>
@@ -87,26 +77,15 @@
 
     <script>
         const apiBase = "/api/v1";
+        if (!localStorage.getItem("token")) {
+            window.location.href = "/login";
+        } else {
+            loadMain();
+        }
+        const urlParams = new URLSearchParams(window.location.search);
+        const clientIdFromUrl = urlParams.get('client_id');
+        let currentClientId = clientIdFromUrl || null;
 
-        document.getElementById("login-form").onsubmit = async (e) => {
-            e.preventDefault();
-            const form = new FormData();
-            form.append("username", document.getElementById("email").value);
-            form.append("password", document.getElementById("password").value);
-
-            const res = await fetch(`${apiBase}/auth/login`, {
-                method: "POST",
-                body: form
-            });
-
-            if (res.ok) {
-                const data = await res.json();
-                localStorage.setItem("token", data.access_token);
-                loadMain();
-            } else {
-                document.getElementById("login-error").innerText = "Invalid login.";
-            }
-        };
 
         function logout() {
             localStorage.removeItem("token");
@@ -114,7 +93,6 @@
         }
 
         async function loadMain() {
-            document.getElementById("login-section").style.display = "none";
             document.getElementById("main-section").style.display = "block";
 
             const headers = { Authorization: `Bearer ${localStorage.getItem("token")}` };
@@ -199,8 +177,6 @@ async function loadClients() {
         updateClientContext();
     }
 }
-
-let currentClientId = null;
 
 async function updateClientContext() {
     currentClientId = document.getElementById("client-select").value;
