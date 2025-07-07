@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Login – XeroSync</title>
+  <link rel="stylesheet" href="/static/css/style.css" />
+</head>
+<body>
+  <h2>Login</h2>
+  <form id="login-form">
+    <label>Email: <input type="text" id="email" required /></label><br />
+    <label>Password: <input type="password" id="password" required /></label><br />
+    <button type="submit">Login</button>
+  </form>
+  <p id="login-error" style="color: red;"></p>
+
+  <hr>
+  <button onclick="toggleSignup()">Create an Organization</button>
+
+  <div id="signup-section" style="display:none;">
+    <h2>Organization Sign Up</h2>
+    <form id="signup-form">
+      <label>Org Name: <input type="text" id="org-name" required /></label><br />
+      <label>Email: <input type="text" id="signup-email" required /></label><br />
+      <label>Password: <input type="password" id="signup-password" required /></label><br />
+      <button type="submit">Sign Up</button>
+    </form>
+    <p id="signup-error" style="color: red;"></p>
+  </div>
+
+  <script>
+    const apiBase = "/api/v1";
+
+    document.getElementById("login-form").onsubmit = async (e) => {
+      e.preventDefault();
+      const form = new FormData();
+      form.append("username", document.getElementById("email").value);
+      form.append("password", document.getElementById("password").value);
+
+      const res = await fetch(`${apiBase}/auth/login`, {
+        method: "POST",
+        body: form
+      });
+
+      if (res.ok) {
+        const data = await res.json();
+        localStorage.setItem("token", data.access_token);
+
+        const userRes = await fetch(`${apiBase}/user/me`, {
+          headers: { Authorization: `Bearer ${data.access_token}` }
+        });
+        const user = await userRes.json();
+
+        if (user.role === "client_user" && user.client_id) {
+          window.location.href = `/?client_id=${user.client_id}`;
+        } else {
+          window.location.href = "/";
+        }
+      } else {
+        document.getElementById("login-error").innerText = "Invalid login.";
+      }
+    };
+
+    document.getElementById("signup-form").onsubmit = async (e) => {
+      e.preventDefault();
+
+      const payload = {
+        org_name: document.getElementById("org-name").value,
+        email: document.getElementById("signup-email").value,
+        password: document.getElementById("signup-password").value,
+      };
+
+      const res = await fetch(`${apiBase}/auth/register-org`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+
+      if (res.ok) {
+        alert("Registration successful. You can now log in.");
+        toggleSignup(false);
+      } else {
+        const error = await res.json();
+        document.getElementById("signup-error").innerText = error.detail || "Signup failed.";
+      }
+    };
+
+    function toggleSignup(show = null) {
+      const section = document.getElementById("signup-section");
+      if (show === true) section.style.display = "block";
+      else if (show === false) section.style.display = "none";
+      else section.style.display = section.style.display === "none" ? "block" : "none";
+    }
+  </script>
+</body>
+</html>
