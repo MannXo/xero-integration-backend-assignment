@@ -46,6 +46,11 @@ async def read_admin(request: Request):
     return templates.TemplateResponse("admin.html", {"request": request})
 
 
+@app.get("/invite/accept", response_class=HTMLResponse)
+async def invite_accept_page(request: Request, token: str = Query(...)):
+    return templates.TemplateResponse("invite_signup.html", {"request": request, "token": token})
+
+
 @app.get("/openapi.json", include_in_schema=False)
 def custom_openapi():
     if app.openapi_schema:
