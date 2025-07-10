@@ -117,6 +117,7 @@ class InvoiceResponse(BaseModel):
     vat_percentage: Optional[float]
     vat_amount: Optional[float]
     total_category: Optional[str]
+    status: str
     items: List[InvoiceLineItemResponse]
 
     class Config:
