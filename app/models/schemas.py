@@ -48,6 +48,16 @@ class CreateUserRequest(BaseModel):
     role: Optional[UserRole] = UserRole.MEMBER
 
 
+class InvitationCreateRequest(BaseModel):
+    email: EmailStr
+    client_id: UUID
+
+
+class AcceptInviteRequest(BaseModel):
+    token: str
+    password: str
+
+
 # === RESPONSE MODELS ===
 class LoginResponse(BaseModel):
     access_token: str
