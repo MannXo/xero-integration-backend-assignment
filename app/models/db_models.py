@@ -52,7 +52,7 @@ class User(Base):
 
     subscription_plan = Column(String(50), default="Free")
     monthly_usage = Column(Integer, default=0, nullable=False)
-    organization_id = Column(UUID(as_uuid=True), ForeignKey("organizations.id"), nullable=True)
+    organization_id = Column(UUID(as_uuid=True), ForeignKey("organizations.id"), nullable=False)
     client_id = Column(UUID(as_uuid=True), ForeignKey("client.id"), nullable=True)
     role = Column(Enum(UserRole), default=UserRole.MEMBER, nullable=False)
 
