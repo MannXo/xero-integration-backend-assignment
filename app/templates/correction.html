@@ -104,6 +104,9 @@
   <script>
     const urlParams = new URLSearchParams(window.location.search);
     const clientId = urlParams.get('client_id');
+    const fileId = urlParams.get('file_id');
+    let singleMode = !!fileId;
+
         if (!localStorage.getItem("token")) {
         alert("You must be logged in.");
         window.location.href = "/login";
@@ -139,10 +142,17 @@
     return;
   }
       try {
-        const response = await fetch(`/api/v1/invoice/review-invoices?client_id=${clientId}`, {
+        console.error(`Fetching invoices for client ID: ${clientId}, file ID: ${fileId}`);
+        let endpoint = fileId
+      ? `/api/v1/invoice/${fileId}?client_id=${clientId}`
+      : `/api/v1/invoice/review-invoices?client_id=${clientId}`;
+        
+        console.log(`Fetching from endpoint: ${endpoint}`);
+        const response = await fetch(endpoint, {
           headers: { 'Authorization': `Bearer ${localStorage.getItem('token')}` }
         });
         if (!response.ok) throw new Error('Failed to fetch invoices');
+        console.log("Response status:", response.status);
         invoices = await response.json();
         if (invoices.length > 0) {
           currentIndex = 0;
@@ -162,6 +172,7 @@
       cleanupPreviewUrl(); // Clear previous preview URL
       const invoice = invoices[currentIndex];
       if (!invoice) return;
+
 
       document.getElementById('invoice_number').value = invoice.invoice_number || '';
       document.getElementById('date').value = invoice.date ? invoice.date.split('T')[0] : '';
@@ -191,12 +202,27 @@
       });
 
       loadPreview(invoice.uploaded_file_id);
-    }
+      console.log(`invoice status ${invoice.status} for invoice ID ${invoice.id}`);
+      if ((invoice.status || "").toLowerCase() === "published") {
+        document.getElementById("saveInvoice").style.display = "none";
+        document.getElementById("publishInvoice").style.display = "none";
+      } else {
+        document.getElementById("saveInvoice").style.display = "block";
+        document.getElementById("publishInvoice").style.display = "block";
+      }
+          }
 
     function updateNavigation() {
-      document.getElementById('prevInvoice').disabled = currentIndex === 0;
-      document.getElementById('nextInvoice').disabled = currentIndex === invoices.length - 1;
-    }
+      const prevBtn = document.getElementById('prevInvoice');
+      const nextBtn = document.getElementById('nextInvoice');
+  if (singleMode) {
+    prevBtn.style.display = 'none';
+    nextBtn.style.display = 'none';
+  } else {
+    prevBtn.disabled = currentIndex === 0;
+    nextBtn.disabled = currentIndex === invoices.length - 1;
+  }
+}
 
     async function saveInvoice() {
       const invoice = invoices[currentIndex];
