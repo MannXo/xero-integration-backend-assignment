@@ -47,7 +47,8 @@ async def get_current_user_info(
         monthly_usage=current_user.monthly_usage,
         organization_id=current_user.organization_id,
         role=current_user.role,
-        client_id=current_user.client_id,
+        client_id=current_user.client_id if current_user.client_id else None,
+        client_name=current_user.client.name if current_user.client else None,
         created_at=current_user.created_at,
     )
 
