@@ -34,6 +34,14 @@
 
     <hr>
 
+    <h2 class="text-xl font-semibold mt-8 mb-2">Organization Users</h2>
+    <ul id="orgUsersList" class="mb-6 list-disc list-inside text-sm text-gray-800"></ul>
+
+    <h2 class="text-xl font-semibold mb-2">Users for Selected Client</h2>
+    <select id="clientUserSelect" class="border rounded p-2 mb-2">
+    </select>
+    <ul id="clientUsersList" class="list-disc list-inside text-sm text-gray-800"></ul>
+
     <h2>Invite Team Member</h2>
 <form id="user-form">
     <label>Email: <input type="email" id="user-email" required></label><br>
@@ -127,32 +135,20 @@ document.getElementById("invite-client-user-form").onsubmit = async (e) => {
                         <td>${client.usage || "-"}</td>
                     </tr>`;
                 });
+                        // Update dropdown for selecting client users
+                const select = document.getElementById("clientUserSelect");
+                select.innerHTML = `<option value="">-- Select Client --</option>`;
+                clients.forEach(client => {
+                    const option = document.createElement("option");
+                    option.value = client.id;
+                    option.textContent = client.name;
+                    select.appendChild(option);
+                });
             } catch (err) {
                 console.error("Error loading clients:", err);
                 alert("Could not load clients.");
             }
         }
-
-        document.getElementById("client-form").onsubmit = async (e) => {
-            e.preventDefault();
-            const name = document.getElementById("client-name").value;
-
-            const res = await fetch(`${apiBase}/auth/register-client`, {
-                method: "POST",
-                headers,
-                body: JSON.stringify({ name })
-            });
-
-            const msg = document.getElementById("client-msg");
-            if (res.ok) {
-                msg.innerText = "Client created.";
-                document.getElementById("client-name").value = "";
-                fetchClients();
-            } else {
-                const error = await res.json();
-                msg.innerText = error.detail || "Failed to create client.";
-            }
-        };
 
 
 document.getElementById("user-form").addEventListener("submit", async function (e) {
@@ -209,7 +205,70 @@ async function loadOrganizationUsage() {
       document.getElementById("usage-count").innerText = "-";
     }
   } 
-        fetchClients()
+    async function fetchOrgUsers() {
+    try {
+      const res = await fetch('/api/v1/user/org/users', { headers });
+      const users = await res.json();
+      const list = document.getElementById('orgUsersList');
+      list.innerHTML = '';
+      users.forEach(user => {
+        const li = document.createElement('li');
+        li.textContent = `(Email: ${user.email}) - Role: ${user.role} - Created At: ${user.created_at}`;
+        list.appendChild(li);
+      });
+    } catch (err) {
+      console.error("Error fetching org users:", err);
+    }
+  }
+
+  async function fetchClientUsers(clientId) {
+    try {
+      const res = await fetch(`/api/v1/user/client/${clientId}/users`, { headers });
+      const users = await res.json();
+      const list = document.getElementById('clientUsersList');
+      list.innerHTML = '';
+      users.forEach(user => {
+        const li = document.createElement('li');
+        li.textContent = `(Email: ${user.email}) - Role: ${user.role} - Created At: ${user.created_at}`;
+        list.appendChild(li);
+      });
+    } catch (err) {
+      console.error("Error fetching client users:", err);
+    }
+  }
+
+  document.getElementById("clientUserSelect").addEventListener("change", (e) => {
+    const clientId = e.target.value;
+    if (clientId) {
+      fetchClientUsers(clientId);
+    } else {
+      document.getElementById("clientUsersList").innerHTML = '';
+    }
+  });
+
+  document.getElementById("client-form").onsubmit = async (e) => {
+    e.preventDefault();
+    const name = document.getElementById("client-name").value;
+
+    const res = await fetch(`${apiBase}/auth/register-client`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ name })
+    });
+
+    const msg = document.getElementById("client-msg");
+    if (res.ok) {
+      msg.innerText = "Client created.";
+      document.getElementById("client-name").value = "";
+      fetchClients(); // refresh both table and dropdown
+    } else {
+      const error = await res.json();
+      msg.innerText = error.detail || "Failed to create client.";
+    }
+  };
+
+        fetchClients();
+        fetchOrgUsers();
         loadOrganizationUsage();
     </script>
 </body>
