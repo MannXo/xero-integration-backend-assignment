@@ -26,6 +26,10 @@ class Settings(BaseSettings):
     celery_result_backend: str
     flower_user: str
     flower_password: str
+    smtp_host: str
+    smtp_port: int
+    smtp_username: str
+    smtp_password: str
 
     @property
     def database_url(self):
@@ -33,10 +37,7 @@ class Settings(BaseSettings):
             f"postgresql+asyncpg://{self.db_user}:{self.db_password}@"
             f"{self.db_host}:{self.db_port}/{self.db_name}"
         )
-        # return (
-        #     f"postgresql+asyncpg://{self.db_user}:{self.db_password}@"
-        #     f"localhost:5435/{self.db_name}"
-        # )
+        # return f"postgresql+asyncpg://{self.db_user}:{self.db_password}@" f"localhost:5435/{self.db_name}"
 
     class Config:
         env_file = ".env"
