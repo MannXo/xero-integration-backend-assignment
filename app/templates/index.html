@@ -289,11 +289,11 @@ async function fetchFiles() {
     }
 
     for (let file of filtered) {
-        table.innerHTML += `<tr>
-            <td>${file.filename}</td>
-            <td>${file.status}</td>
-            <td>${file.error || ""}</td>
-        </tr>`;
+        table.innerHTML += `<tr onclick="goToInvoice('${file.id}')">
+        <td>${file.filename}</td>
+        <td>${file.status}</td>
+        <td>${file.error || ""}</td>
+    </tr>`;
     }
 }
 
@@ -305,6 +305,11 @@ function goToAdmin() {
     }
     // Redirect
     window.location.href = "/admin";
+}
+
+function goToInvoice(fileId) {
+    const clientId = document.getElementById("client-select").value;
+    window.location.href = `/correction?file_id=${fileId}&client_id=${clientId}`;
 }
 
 function goToCorrection() {
