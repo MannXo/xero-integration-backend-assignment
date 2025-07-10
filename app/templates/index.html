@@ -104,10 +104,23 @@
             
             if (user.role === "admin") {
                 document.getElementById("admin-controls").style.display = "block";
-            }
+                await loadClients();
+            }  else if (user.role === "client_user") {
+                currentClientId = user.client_id;
+                const select = document.getElementById("client-select");
+                const opt = document.createElement("option");
+                opt.value = user.client_id;
+                opt.textContent = user.client_name;
+
+
+                select.appendChild(opt);
+                select.value = user.client_id;
+                select.disabled = true;
+                updateXeroStatus();
+                fetchFiles();
+}
             window.userOrgId = user.organization_id;
             fetchFiles();
-            await loadClients();
         }
 
         document.getElementById("upload-form").onsubmit = async (e) => {
