@@ -1,17 +1,20 @@
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.security import OAuth2PasswordRequestForm
+from sqlalchemy.future import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.dependencies import get_admin_user
 from app.core.session import get_db
-from app.models.db_models import Client, Organization, UsageEventType, User, UserRole
+from app.models.db_models import Client, Invitation, Organization, UsageEventType, User, UserRole
 from app.models.schemas import (
+    AcceptInviteRequest,
     CreateUserRequest,
     RegisterClientRequest,
     RegisterOrgRequest,
     RegisterResponse,
     LoginResponse,
 )
+from app.services import invitation_service
 from app.services.auth import authenticate_user, create_user, generate_token
 from app.services.usage_logger import log_usage_event
 
@@ -96,3 +99,21 @@ async def login(form_data: OAuth2PasswordRequestForm = Depends(), db: AsyncSessi
         expires_at=token["expires_at"],
         token_type=token["token_type"],
     )
+
+
+@router.get("/invite/validate")
+async def validate_invite_token(token: str = Query(...), db: AsyncSession = Depends(get_db)):
+    result = await db.execute(select(Invitation).where(Invitation.token == token))
+    invite = result.scalar_one_or_none()
+
+    if not invite or invite.used:
+        raise HTTPException(400, detail="Invalid or used invitation")
+
+    client = await db.get(Client, invite.client_id)
+
+    return {"email": invite.email, "client_name": client.name if client else "Unknown"}
+
+
+@router.post("/accept-invite")
+async def accept_invitation(data: AcceptInviteRequest, db: AsyncSession = Depends(get_db)):
+    return await invitation_service.accept_invitation(data, db=db)
