@@ -34,7 +34,7 @@
 
     <hr>
 
-    <h2>Invite User</h2>
+    <h2>Invite Team Member</h2>
 <form id="user-form">
     <label>Email: <input type="email" id="user-email" required></label><br>
     <label>Password: <input type="password" id="user-password" required></label><br>
@@ -44,8 +44,21 @@
             <option value="admin">Admin</option>
         </select>
     </label><br>
-    <button type="submit">Register User</button>
+    <button type="submit">Register Team Member</button>
 </form>
+
+
+<hr>
+<h2>Invite Client User</h2>
+<form id="invite-client-user-form">
+    <label>Email: <input type="email" id="invite-client-email" required></label><br>
+    <label>Client:
+        <select id="invite-client-id" required></select>
+    </label><br>
+    <button type="submit">Send Invitation</button>
+</form>
+<p id="invite-client-msg"></p>
+
 
     <p id="user-msg"></p>
 
@@ -61,6 +74,42 @@
             Authorization: `Bearer ${localStorage.getItem("token")}`,
             "Content-Type": "application/json"
         };
+
+        // Populate client dropdown
+async function populateClientDropdown() {
+    const res = await fetch(`/api/v1/admin/clients`, { headers });
+    const clients = await res.json();
+    const select = document.getElementById("invite-client-id");
+    clients.forEach(c => {
+        const option = document.createElement("option");
+        option.value = c.id;
+        option.text = c.name;
+        select.appendChild(option);
+    });
+}
+
+populateClientDropdown();
+
+document.getElementById("invite-client-user-form").onsubmit = async (e) => {
+    e.preventDefault();
+    const email = document.getElementById("invite-client-email").value;
+    const clientId = document.getElementById("invite-client-id").value;
+
+    const res = await fetch(`${apiBase}/user/invite`, {
+        method: "POST",
+        headers,
+        body: JSON.stringify({ email, client_id: clientId })
+    });
+
+    const msg = document.getElementById("invite-client-msg");
+    if (res.ok) {
+        msg.innerText = "Invitation sent successfully.";
+        document.getElementById("invite-client-email").value = "";
+    } else {
+        const error = await res.json();
+        msg.innerText = error.detail || "Error sending invitation.";
+    }
+};
 
 
         async function fetchClients() {
