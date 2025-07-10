@@ -2,17 +2,14 @@ from typing import List
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy.future import select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.future import select
+from sqlalchemy.orm import selectinload
 
 from app.core.dependencies import get_admin_user, get_current_user
 from app.core.session import get_db
 from app.models.db_models import Client, User, UserRole
-from app.models.schemas import (
-    InvitationCreateRequest,
-    UsageResponse,
-    UserProfileResponse,
-)
+from app.models.schemas import InvitationCreateRequest, UsageResponse, UserProfileResponse
 from app.services import invitation_service
 
 router = APIRouter(tags=["User"])
@@ -61,11 +58,27 @@ async def list_org_users(
     if current_user.role not in [UserRole.ADMIN, UserRole.MEMBER]:
         raise HTTPException(status_code=403, detail="Access denied")
 
-    stmt = select(User).where(User.organization_id == current_user.organization_id)
+    stmt = (
+        select(User)
+        .where(User.organization_id == current_user.organization_id)
+        .options(selectinload(User.client))
+    )
     result = await db.execute(stmt)
     users = result.scalars().all()
 
-    return users
+    return [
+        UserProfileResponse(
+            email=user.email,
+            subscription_plan=user.subscription_plan,
+            monthly_usage=user.monthly_usage,
+            organization_id=user.organization_id,
+            role=user.role,
+            client_id=user.client_id if user.client_id else None,
+            client_name=user.client.name if user.client else None,
+            created_at=user.created_at,
+        )
+        for user in users
+    ]
 
 
 @router.get("/client/{client_id}/users", response_model=List[UserProfileResponse])
@@ -90,7 +103,19 @@ async def list_client_users(
     result = await db.execute(stmt)
     users = result.scalars().all()
 
-    return users
+    return [
+        UserProfileResponse(
+            email=user.email,
+            subscription_plan=user.subscription_plan,
+            monthly_usage=user.monthly_usage,
+            organization_id=user.organization_id,
+            role=user.role,
+            client_id=user.client_id,
+            client_name=client.name,
+            created_at=user.created_at,
+        )
+        for user in users
+    ]
 
 
 @router.post("/invite")
