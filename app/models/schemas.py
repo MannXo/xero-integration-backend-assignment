@@ -138,6 +138,9 @@ class UserProfileResponse(BaseModel):
     email: str
     subscription_plan: str
     organization_id: UUID
+    client_id: Optional[UUID]
+    client_name: Optional[str]
+    monthly_usage: Optional[int]
     created_at: datetime
     role: str
 
