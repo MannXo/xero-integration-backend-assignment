@@ -232,3 +232,20 @@ class ExpenseAccount(Base):
     )
 
     client = relationship("Client", back_populates="expense_accounts")
+
+
+class Invitation(Base):
+    __tablename__ = "invitations"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid_lib.uuid4)
+    email = Column(String(255), unique=True, nullable=False)
+    token = Column(String(255), unique=True, nullable=False)
+    client_id = Column(UUID(as_uuid=True), ForeignKey("client.id"), nullable=False)
+    organization_id = Column(UUID(as_uuid=True), ForeignKey("organizations.id"), nullable=False)
+    invited_by = Column(UUID(as_uuid=True), ForeignKey("users.id"), nullable=True)
+    used = Column(Boolean, default=False, nullable=False)
+    created_at = Column(DateTime(timezone=True), default=datetime.datetime.now(datetime.timezone.utc))
+
+    client = relationship("Client")
+    inviter = relationship("User")
+    organization = relationship("Organization")
