@@ -1,3 +1,4 @@
+from typing import Optional
 from uuid import UUID
 
 from fastapi import FastAPI, Query, Request
@@ -37,8 +38,12 @@ async def read_login(request: Request):
 
 
 @app.get("/correction")
-async def read_correction(request: Request, client_id: UUID = Query(...)):
-    return templates.TemplateResponse("correction.html", {"request": request, "client_id": client_id})
+async def read_correction(
+    request: Request, client_id: UUID = Query(...), file_id: Optional[UUID] = Query(None)
+):
+    return templates.TemplateResponse(
+        "correction.html", {"request": request, "client_id": client_id, "file_id": file_id}
+    )
 
 
 @app.get("/admin", response_class=HTMLResponse)
