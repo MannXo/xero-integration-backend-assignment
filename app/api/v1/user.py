@@ -5,10 +5,15 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.future import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.dependencies import get_current_user
+from app.core.dependencies import get_admin_user, get_current_user
 from app.core.session import get_db
 from app.models.db_models import Client, User, UserRole
-from app.models.schemas import UsageResponse, UserProfileResponse
+from app.models.schemas import (
+    InvitationCreateRequest,
+    UsageResponse,
+    UserProfileResponse,
+)
+from app.services import invitation_service
 
 router = APIRouter(tags=["User"])
 
@@ -85,3 +90,15 @@ async def list_client_users(
     users = result.scalars().all()
 
     return users
+
+
+@router.post("/invite")
+async def invite_user(
+    invitation: InvitationCreateRequest,
+    db: AsyncSession = Depends(get_db),
+    admin_user: User = Depends(get_admin_user),
+):
+    result = await invitation_service.create_invitation(
+        invitation, invited_by=admin_user.id, db=db, organization_id=admin_user.organization_id
+    )
+    return result
