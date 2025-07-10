@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Accept Invitation</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+    <h1>Complete Your Registration</h1>
+    <p id="invite-info">Loading...</p>
+
+    <form id="accept-form">
+        <input type="hidden" id="invite-token">
+        <label>Password: <input type="password" id="password" required></label><br>
+        <button type="submit">Create Account</button>
+    </form>
+
+    <p id="invite-msg"></p>
+
+    <script>
+        const params = new URLSearchParams(window.location.search);
+        const token = params.get("token");
+
+        document.getElementById("invite-token").value = token;
+
+        fetch(`/api/v1/auth/invite/validate?token=${token}`)
+            .then(res => res.json())
+            .then(data => {
+                document.getElementById("invite-info").innerText = `Registering for: ${data.email} (Client: ${data.client_name})`;
+            })
+            .catch(err => {
+                document.getElementById("invite-info").innerText = "Invalid or expired invitation.";
+                document.getElementById("accept-form").style.display = "none";
+            });
+
+        document.getElementById("accept-form").onsubmit = async (e) => {
+            e.preventDefault();
+            const token = document.getElementById("invite-token").value;
+            const password = document.getElementById("password").value;
+
+            const res = await fetch("/api/v1/auth/accept-invite", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ token, password })
+            });
+
+            const msg = document.getElementById("invite-msg");
+            if (res.ok) {
+                msg.innerText = "Account created. You may now log in.";
+                document.getElementById("accept-form").reset();
+            } else {
+                msg.innerText = "Failed to create account.";
+            }
+        };
+    </script>
+</body>
+</html>
