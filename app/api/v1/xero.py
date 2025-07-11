@@ -51,7 +51,7 @@ async def authorize_xero(
     auth_url = (
         f"https://login.xero.com/identity/connect/authorize?"
         f"client_id={settings.xero_client_id}&response_type=code&"
-        f"redirect_uri={settings.xero_redirect_uri}&scope=accounting.transactions&"
+        f"redirect_uri={settings.xero_redirect_uri}&scope=accounting.transactions offline_access&"
         f"state={client.id}"
     )
 
@@ -76,6 +76,13 @@ async def xero_callback(
             raise HTTPException(status_code=400, detail="Invalid client")
 
         tokens = await get_access_token(code)
+        if "access_token" not in tokens:
+            logger.error(f"No access_token in response from Xero: {tokens}")
+            raise HTTPException(status_code=400, detail="Missing access token in response")
+
+        if "refresh_token" not in tokens:
+            logger.warning(f"Missing refresh_token for client {client.id} — may be reauthorization or limited scope")
+
         connections = await get_connections(tokens["access_token"])
         obtained_at = datetime.datetime.now(datetime.timezone.utc)
 
@@ -131,6 +138,9 @@ async def xero_callback(
 
         await db.commit()
         return RedirectResponse("/")
+    except KeyError as key:
+        logger.error(f"Missing expected key in token response: {key} — tokens: {tokens}")
+        raise HTTPException(status_code=500, detail="Unexpected token structure from Xero")
     except Exception as error:
         logger.error(f"Error during Xero callback: {error}")
         await db.rollback()
