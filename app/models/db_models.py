@@ -55,6 +55,9 @@ class User(Base):
     organization_id = Column(UUID(as_uuid=True), ForeignKey("organizations.id"), nullable=False)
     client_id = Column(UUID(as_uuid=True), ForeignKey("client.id"), nullable=True)
     role = Column(Enum(UserRole), default=UserRole.MEMBER, nullable=False)
+    is_verified = Column(Boolean, default=False, nullable=False)
+    verification_token = Column(String(length=64), nullable=True)
+    token_created_at = Column(DateTime(timezone=True), nullable=True)
 
     client = relationship("Client", back_populates="user")
     organization = relationship("Organization", back_populates="users")
