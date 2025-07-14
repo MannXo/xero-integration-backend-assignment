@@ -1,4 +1,5 @@
 import datetime
+import secrets
 from uuid import UUID
 
 from fastapi import HTTPException, status
@@ -9,6 +10,7 @@ from sqlalchemy.future import select
 from app.config import settings
 from app.core.security import create_access_token, hash_password, verify_password
 from app.models.db_models import User, UserRole
+from app.tasks.email_tasks import send_verification_email
 
 
 async def get_user_by_email(session: AsyncSession, email: str):
@@ -29,12 +31,21 @@ async def create_user(
     existing = await get_user_by_email(session, email)
     if existing:
         raise HTTPException(status_code=400, detail="Email already registered")
+    verification_token = secrets.token_urlsafe(32)
     user = User(
-        email=email, hashed_password=hash_password(password), organization_id=organization_id, role=role
+        email=email,
+        hashed_password=hash_password(password),
+        organization_id=organization_id,
+        role=role,
+        is_verified=False,
+        verification_token=verification_token,
+        token_created_at=datetime.datetime.now(datetime.timezone.utc),
     )
     session.add(user)
     await session.commit()
     await session.refresh(user)
+    send_verification_email.delay(user.email, verification_token)
+
     return user
 
 
