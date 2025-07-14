@@ -17,7 +17,7 @@ def send_invitation_email(email: str, token: str):
     smtp_server = settings.smtp_host
     smtp_port = settings.smtp_port
     smtp_password = settings.smtp_password
-    sender_name = "Lucibook Xero Integration"
+    sender_name = "Luci Snap"
 
     msg = EmailMessage()
     msg["Subject"] = subject
@@ -64,4 +64,35 @@ def send_invitation_email(email: str, token: str):
         logger.info(f"Invitation email sent to {email}")
     except Exception as e:
         logger.error(f"Failed to send invitation to {email}: {str(e)}")
+        raise
+
+
+@shared_task(name="send_verification_email")
+def send_verification_email(email: str, token: str):
+    verify_url = f"{settings.base_url}/api/v1/auth/verify?token={token}"
+    subject = "Verify your Luci Snap account"
+    html_content = f"""
+    <html>
+        <body>
+            <h2>Luci Snap Verification</h2>
+            <p>Click the link below to verify your email:</p>
+            <a href="{verify_url}">{verify_url}</a>
+            <p>This link will expire in 24 hours.</p>
+        </body>
+    </html>
+    """
+    try:
+        msg = EmailMessage()
+        msg["Subject"] = subject
+        msg["From"] = "Luci Snap <lucisnap.co.uk@gmail.com>"
+        msg["To"] = email
+        msg.set_content(html_content, subtype="html")
+
+        with smtplib.SMTP(settings.smtp_host, settings.smtp_port) as smtp:
+            smtp.starttls()
+            smtp.login(settings.smtp_username, settings.smtp_password)
+            smtp.send_message(msg)
+        logger.info(f"Verification email sent to {email}")
+    except Exception as e:
+        logger.error(f"Failed to send verification email to {email}: {str(e)}")
         raise
