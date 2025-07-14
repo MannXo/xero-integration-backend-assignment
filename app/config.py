@@ -4,6 +4,7 @@ from pydantic_settings import BaseSettings
 
 
 class Settings(BaseSettings):
+    base_url: str
     xero_client_id: str
     xero_client_secret: str
     xero_redirect_uri: str
