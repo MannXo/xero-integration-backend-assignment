@@ -1,7 +1,9 @@
+import datetime
+
 from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.security import OAuth2PasswordRequestForm
-from sqlalchemy.future import select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.future import select
 
 from app.core.dependencies import get_admin_user
 from app.core.session import get_db
@@ -9,10 +11,10 @@ from app.models.db_models import Client, Invitation, Organization, UsageEventTyp
 from app.models.schemas import (
     AcceptInviteRequest,
     CreateUserRequest,
+    LoginResponse,
     RegisterClientRequest,
     RegisterOrgRequest,
     RegisterResponse,
-    LoginResponse,
 )
 from app.services import invitation_service
 from app.services.auth import authenticate_user, create_user, generate_token
@@ -33,6 +35,7 @@ async def register_user(
         organization_id=admin_user.organization_id,
         role=data.role,
     )
+
     return RegisterResponse(msg="User created", user_id=user.id)
 
 
@@ -117,3 +120,27 @@ async def validate_invite_token(token: str = Query(...), db: AsyncSession = Depe
 @router.post("/accept-invite")
 async def accept_invitation(data: AcceptInviteRequest, db: AsyncSession = Depends(get_db)):
     return await invitation_service.accept_invitation(data, db=db)
+
+
+@router.get("/verify")
+async def verify_email(token: str = Query(...), db: AsyncSession = Depends(get_db)):
+    stmt = select(User).where(User.verification_token == token)
+    result = await db.execute(stmt)
+    user = result.scalar_one_or_none()
+
+    if not user:
+        raise HTTPException(status_code=400, detail="Invalid verification token.")
+
+    if user.is_verified:
+        return {"message": "Email already verified."}
+
+    token_age = datetime.datetime.now(datetime.timezone.utc) - user.token_created_at
+    if token_age.total_seconds() > 86400:
+        raise HTTPException(status_code=400, detail="Token expired. Request a new one.")
+
+    user.is_verified = True
+    user.verification_token = None
+    user.token_created_at = None
+
+    await db.commit()
+    return {"message": "Email verified successfully."}
