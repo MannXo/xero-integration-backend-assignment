@@ -81,7 +81,9 @@ async def xero_callback(
             raise HTTPException(status_code=400, detail="Missing access token in response")
 
         if "refresh_token" not in tokens:
-            logger.warning(f"Missing refresh_token for client {client.id} — may be reauthorization or limited scope")
+            logger.warning(
+                f"Missing refresh_token for client {client.id} — may be reauthorization or limited scope"
+            )
 
         connections = await get_connections(tokens["access_token"])
         obtained_at = datetime.datetime.now(datetime.timezone.utc)
