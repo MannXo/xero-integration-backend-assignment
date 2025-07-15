@@ -42,9 +42,9 @@ async def create_user(
         token_created_at=datetime.datetime.now(datetime.timezone.utc),
     )
     session.add(user)
+    send_verification_email.delay(user.email, verification_token)
     await session.commit()
     await session.refresh(user)
-    send_verification_email.delay(user.email, verification_token)
 
     return user
 
