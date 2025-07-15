@@ -15,7 +15,7 @@ from app.core.middleware import LoggingMiddleware
 
 setup_logging()
 
-app = FastAPI(title="XeroSync Invoices")
+app = FastAPI(title="Luci - Snap Backend API", version="0.1.0")
 
 app.mount("/static", StaticFiles(directory="app/static"), name="static")
 
