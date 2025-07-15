@@ -85,9 +85,14 @@ async def register_client_company(
 @router.post("/login", response_model=LoginResponse)
 async def login(form_data: OAuth2PasswordRequestForm = Depends(), db: AsyncSession = Depends(get_db)):
     """Authenticate a user and return JWT access token."""
-    user = await authenticate_user(db, form_data.username, form_data.password)
+    user: User = await authenticate_user(db, form_data.username, form_data.password)
     if not user:
         raise HTTPException(status_code=401, detail="Invalid credentials")
+    
+    # Only admin users are required to verify their email before logging in.
+    # This ensures that administrative privileges are only granted to verified users.
+    if user.role== UserRole.ADMIN and not user.is_verified:
+        raise HTTPException(status_code=403, detail="Email not verified.")
     token = generate_token(user)
 
     await log_usage_event(
