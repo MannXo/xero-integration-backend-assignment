@@ -12,7 +12,7 @@ def send_invitation_email(email: str, token: str):
     invite_url = f"{settings.base_url}/invite/accept?token={token}"
     logger.debug(f"Sending invite url to {email}: {invite_url}")
 
-    subject = "You're invited to join XeroSync"
+    subject = "You're invited to join Luci - Snap"
     sender_email = settings.smtp_username
     smtp_server = settings.smtp_host
     smtp_port = settings.smtp_port
@@ -71,6 +71,12 @@ def send_invitation_email(email: str, token: str):
 def send_verification_email(email: str, token: str):
     verify_url = f"{settings.base_url}/api/v1/auth/verify?token={token}"
     subject = "Verify your Luci Snap account"
+    sender_email = settings.smtp_username
+    smtp_server = settings.smtp_host
+    smtp_port = settings.smtp_port
+    smtp_password = settings.smtp_password
+    sender_name = "Luci Snap"
+
     html_content = f"""
     <html>
         <body>
@@ -84,15 +90,15 @@ def send_verification_email(email: str, token: str):
     try:
         msg = EmailMessage()
         msg["Subject"] = subject
-        msg["From"] = "Luci Snap <lucisnap.co.uk@gmail.com>"
+        msg["From"] = f"{sender_name} <{sender_email}>"
         msg["To"] = email
         msg.set_content(html_content, subtype="html")
 
-        with smtplib.SMTP(settings.smtp_host, settings.smtp_port) as smtp:
+        with smtplib.SMTP(smtp_server, smtp_port) as smtp:
             smtp.starttls()
-            smtp.login(settings.smtp_username, settings.smtp_password)
+            smtp.login(sender_email, smtp_password)
             smtp.send_message(msg)
         logger.info(f"Verification email sent to {email}")
-    except Exception as e:
-        logger.error(f"Failed to send verification email to {email}: {str(e)}")
+    except Exception as error:
+        logger.error(f"Failed to send verification email to {email}: {str(error)}")
         raise
