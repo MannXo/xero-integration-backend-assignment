@@ -27,7 +27,7 @@ def send_invitation_email(email: str, token: str):
     text = f"""
     Hello,
 
-    You've been invited to join Xero Integration app.
+    You've been invited to join Luci - Snap app.
 
     Click the link below to set up your account:
     {invite_url}
@@ -35,19 +35,19 @@ def send_invitation_email(email: str, token: str):
     This link can be used only once.
 
     Regards,
-    Xero Integration Team
+    Luci - Snap Team
     """
 
     html = f"""
     <html>
       <body>
-        <h2 style="color:darkblue;">Xero Integration Invitation</h2>
-        <p>You've been invited to join the Xero Integration app.</p>
+        <h2 style="color:darkblue;">Luci - Snap Invitation</h2>
+        <p>You've been invited to join the Luci - Snap app.</p>
         <p>Click below to set up your account:</p>
         <p><a href="{invite_url}" style="color: green; font-weight: bold;">Accept Invitation</a></p>
         <p>This link can be used only once.</p>
         <br>
-        <p>— Xero Integration Team</p>
+        <p>— Luci - Snap Team</p>
       </body>
     </html>
     """

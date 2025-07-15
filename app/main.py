@@ -61,7 +61,7 @@ def custom_openapi():
     if app.openapi_schema:
         return app.openapi_schema
     openapi_schema = get_openapi(
-        title="Xero Integration Backend API",
+        title="Luci - Snap Backend API",
         version="0.1.0",
         description="Upload invoices, sync with Xero, and manage tenant data securely.",
         routes=app.routes,
