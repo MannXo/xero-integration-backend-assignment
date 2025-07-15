@@ -9,7 +9,7 @@ from app.config import settings
 
 @shared_task(name="send_invitation_email")
 def send_invitation_email(email: str, token: str):
-    invite_url = f"https://xero-auth.lucibook.co.uk/invite/accept?token={token}"
+    invite_url = f"{settings.base_url}/invite/accept?token={token}"
     logger.debug(f"Sending invite url to {email}: {invite_url}")
 
     subject = "You're invited to join XeroSync"
