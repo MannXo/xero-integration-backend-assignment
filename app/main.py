@@ -60,10 +60,25 @@ async def invite_accept_page(request: Request, token: str = Query(...)):
 def custom_openapi():
     if app.openapi_schema:
         return app.openapi_schema
+    description = """
+        Upload invoices, sync with Xero, and manage invoice data securely.
+
+        🔐 Authorization
+
+        This API uses **Bearer Token** (JWT) authentication.
+
+        1. Click the **"Authorize"** button at the top right of this page.
+        2. Enter your token in the format: `Bearer YOUR_TOKEN_HERE`.
+        3. Once authorized, the token will be used for all secured endpoints.
+
+        To obtain a token, first log in via the `/auth/login` endpoint.
+
+        ⚠️ Note: All endpoints — except for registration and login — require a valid Bearer token in the Authorization header.
+        """
     openapi_schema = get_openapi(
         title="Luci - Snap Backend API",
         version="0.1.0",
-        description="Upload invoices, sync with Xero, and manage tenant data securely.",
+        description=description,
         routes=app.routes,
     )
     openapi_schema["components"]["securitySchemes"] = {
