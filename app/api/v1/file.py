@@ -39,15 +39,18 @@ async def upload_files(
 ):
     """Upload one or more invoice files (PDF, JPG, PNG) to Storage."""
     if not files:
+        logger.error("No files uploaded")
         raise HTTPException(status_code=400, detail="No files uploaded")
 
     uploaded_files = []
     for uploaded_file in files:
         if uploaded_file.content_type not in ALLOWED_TYPES:
+            logger.error(f"File {uploaded_file.filename} has unsupported type: {uploaded_file.content_type}")
             raise HTTPException(status_code=400, detail=f"Unsupported file type for {uploaded_file.filename}")
 
         content = await uploaded_file.read()
         if len(content) > MAX_MB * 1024 * 1024:
+            logger.error(f"File {uploaded_file.filename} too large. Max allowed size is {MAX_MB} MB")
             raise HTTPException(
                 status_code=400,
                 detail=f"File {uploaded_file.filename} too large. Max allowed size is {MAX_MB} MB",
