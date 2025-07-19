@@ -282,9 +282,23 @@ async def publish_invoice_to_xero(
             uploaded_file.status = InvoiceStatus.PUBLISHED
             await db.commit()
             return {"message": "Invoice published successfully"}
+        elif status_code == 400:
+            # Log the full Xero response
+            logger.error(f"Xero validation error: {resp}")
+            message = resp["Message"]
+            if resp["ErrorNumber"] == 10:
+                elements = resp["Elements"]
+                validation_error = elements[0]["ValidationErrors"]
+                message = validation_error[0]["Message"]
+            # Show only the top-level message in the response
+            raise HTTPException(status_code=422, detail=message)
         else:
+            # Other errors
             logger.error(f"Failed to publish invoice: {resp}")
             raise HTTPException(status_code=status_code, detail="Failed to sync invoice with Xero")
+
+    except HTTPException as http_error:
+        raise http_error
 
     except Exception as error:
         logger.error(f"Error publishing invoice for file {file_id}: {error}")
