@@ -14,10 +14,6 @@ if ! command -v docker-compose &> /dev/null; then
     sudo apt install docker-compose -y
 fi
 
-if [ ! -f "./app.db" ]; then
-    echo "app.db not found. Creating empty SQLite DB..."
-    touch app.db
-fi
 
 echo "Pulling latest code..."
 git pull origin master
