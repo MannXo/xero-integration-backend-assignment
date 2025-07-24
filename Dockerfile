@@ -15,5 +15,6 @@ COPY . .
 
 RUN apt-get update && apt-get install -y poppler-utils
 
-# Run FastAPI with Uvicorn
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "5000"]
+# Ensure the start script is executable
+COPY start.sh /app/start.sh
+RUN chmod +x /app/start.sh
